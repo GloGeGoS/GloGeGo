@@ -1,5 +1,12 @@
 <!DOCTYPE html>
 <!--
+GloGeGo account / usage quota update:
+- Username aliases reserve old names; root username stays the storage identity. Current login name is checked against activeLoginKey.
+- Existing Firestore rules need real authenticated ownership/admin validation. This HTML retains the legacy client-only login and cannot enforce secure admin or quota access by itself.
+- Usage quota uses a 24-hour Firestore-backed window with plan capacity in points and model-specific costs. The visible remaining percentage is always 0–100. Old numeric quotaUsed values are retained as points until the next reset. Existing store stock is shared.
+- settings/chatStatus stores quotaCapacities and modelQuotaOverrides. Successful messages and usage charges share a batch; cross-device enforcement requires authoritative rules/backend. Quota refresh is event-driven (login, visible return, expiry); no background service is included. Security rules must enforce request.time and authenticated ownership.
+- Clock validation is bounded by timeouts, with manual retry and explicit permission errors. Legacy saved APEX capacity of 90000 is mapped to 15000 until admin saves v4 settings.
+- OP account writes are atomic; max 400 catalog entries, subject to Firestore request-size limits; hard-deleted products are not recoverable.
 GloGeGo APEX integration / deployment notes:
 - Firebase project configuration and original account system are preserved.
 - New paths: apexMembers/{user}, apexCodes/{code}, apexCodeClaims/{claim},
@@ -2650,7 +2657,7 @@ GloGeGo APEX integration / deployment notes:
     <div class="image-modal-backdrop" id="settingsModalBackdrop"></div>
     <div class="image-modal-panel" role="dialog" aria-modal="true" style="width:min(96vw, 980px);max-height:94dvh;">
       <div class="image-modal-top">
-        <div class="image-modal-title">Ayarlar</div>
+        <div style="display:grid;gap:3px;"><div class="image-modal-title">Ayarlar</div><span class="muted" style="font-size:10px;">GloGeGo V7 · Hesap ayarları</span></div>
         <button id="settingsCloseBtn" class="image-modal-close" type="button">×</button>
       </div>
       <div style="display:grid;gap:14px;">
@@ -2658,6 +2665,23 @@ GloGeGo APEX integration / deployment notes:
         <button id="adminGiftShortcut" class="btn hidden" type="button" style="background:linear-gradient(135deg,#6d28d9,#a78bfa);border:1px solid #c4b5fd;">🛠️ Kullanıcıya GP / Ürün / PRO / ULTRA Ver ↓</button>
 
 
+        <section id="renameAccountBox" class="plus-box hidden" style="border-color:rgba(110,168,254,.65);">
+          <div class="settings-section-label">👤 Hesap ayarları</div>
+          <div class="plus-box-title">İsim değiştir · 1.000 GP</div>
+          <div class="muted">Yeni isminle giriş yapabilirsin. GP, UP, envanter ve üyeliklerin korunur.</div>
+          <div id="renameAccountCurrent" class="muted"></div>
+          <input id="renameAccountInput" class="gp-input" maxlength="32" placeholder="Yeni kullanıcı adı (boşluk olabilir)" autocomplete="off" />
+          <button id="renameAccountBtn" class="btn" type="button">1.000 GP ile isim değiştir</button>
+          <div id="renameAccountMsg" class="muted" role="status"></div>
+        </section>
+        <section id="opAccountBox" class="plus-box hidden" style="border-color:#a78bfa;">
+          <div class="plus-box-title">⚡ OP hesap oluştur</div>
+          <div class="muted">1.000.000 GP + 1.000.000 UP · PLUS, PRO, ULTRA ve APEX 365 gün · mağaza ve arşivdeki her üründen bir adet. Normal kullanıcı hesabıdır, yönetici yetkisi verilmez.</div>
+          <input id="opAccountName" class="gp-input" maxlength="32" placeholder="Kullanıcı adı" autocomplete="off" />
+          <input id="opAccountPass" class="gp-input" type="password" maxlength="128" placeholder="Şifre (en az 6 karakter)" autocomplete="new-password" />
+          <button id="opAccountBtn" class="btn" type="button">OP Oluştur</button>
+          <div id="opAccountMsg" class="muted" role="status"></div>
+        </section>
         <div class="settings-section-label">⚙️ Görünüm ve Tercihler</div>
         <div class="field" style="margin:0;">
           <label for="setVolume">GloGeGo Okuma Sesi Seviyesi</label>
@@ -2680,13 +2704,15 @@ GloGeGo APEX integration / deployment notes:
         <div id="userQuotaBox" class="plus-box" style="background:#121828; border-color:rgba(110,168,254,.35);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div class="plus-box-title" style="color:#93c5fd;">📊 Kullanım Kotası</div>
-            <span id="userQuotaNumbersTxt" style="font-size:13px; font-weight:900; color:#e8ecf5;">0 / 100%</span>
+            <span id="userQuotaNumbersTxt" style="font-size:13px; font-weight:900; color:#e8ecf5;">Kalan %100</span>
           </div>
           <div class="quota-bar-wrap">
             <div id="userQuotaBarFill" class="quota-bar-fill" style="width:0%;"></div>
           </div>
           <div id="userQuotaStatusTxt" class="muted">Kalan kullanım hakkınız aktif.</div>
-          <div id="userQuotaResetTxt" class="muted" style="color:#fde047; font-weight:700;"></div>
+          <div id="userQuotaModelCostTxt" class="muted"></div>
+          <div id="userQuotaResetTxt" class="muted" style="color:#fde047; font-weight:700;" aria-live="polite"></div>
+          <button id="quotaRetryBtn" type="button" class="btn secondary hidden" style="padding:7px 10px;font-size:12px;">Sunucu saatini tekrar doğrula</button>
         </div>
 
         <div class="settings-section-label">🧠 Akıllı Araçlar</div>
@@ -2760,13 +2786,14 @@ GloGeGo APEX integration / deployment notes:
           <!-- ADMİN: KULLANICI KOTA YÖNETİMİ (Ondalıklı 0.3 gibi ayarlanabilir) -->
           <div style="border-top:1px solid var(--line); padding-top:12px; display:grid; gap:8px;">
             <strong style="font-size:14px; color:#fca5a5;">📊 Admin · Kullanıcı Kotası & Boşalma Zamanı Ayarla</strong>
-            <div class="muted">Yukarıdaki hedef kullanıcı için kotayı ondalıklı (örn: <code>0.3</code>, <code>4.5</code>) olarak belirleyebilirsin. Kota %100 tabanındadır; kullanıcıya özel üst sınırı buradan değiştirebilirsin. Kullanım etkinlikleri otomatik düşülür. Kota dolduğunda kullanıcı mesaj atamaz ve işlem yapamaz.</div>
+            <div class="muted">Yukarıdaki hedef kullanıcı için kotayı ondalıklı (örn: <code>0.3</code>, <code>4.5</code>) olarak belirleyebilirsin. Girilen yüzde, hedef kullanıcının aktif Ticket kapasitesine göre puana çevrilir. Her manuel güncelleme yeni 24 saatlik süre başlatır; süre dolunca kullanılan %0, kalan %100 olur. Kullanım etkinlikleri otomatik düşülür. Kota dolduğunda kullanıcı mesaj atamaz ve işlem yapamaz.</div>
             <div class="admin-gift-two">
               <input id="adminQuotaUsedInput" class="gp-input" type="number" step="0.1" min="0" value="0.3" placeholder="Kullanılan % (Örn: 25)" />
-              <input id="adminQuotaMaxInput" class="gp-input" type="number" step="0.1" min="0.1" max="100" value="100" placeholder="Maks Kota % (Örn: 100)" />
+              <input id="adminQuotaMaxInput" class="gp-input" type="text" value="Kapasite: otomatik" readonly aria-label="Hedef kullanıcının kota kapasitesi" />
             </div>
-            <input id="adminQuotaResetInput" class="gp-input" type="text" placeholder="Kota ne zaman boşalacak? (Örn: Yarın 18:00 veya 2 saat sonra)" />
+            <div class="muted">Otomatik yenileme: Firebase sunucu saatine göre 24 saat.</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="adminQuotaInspectBtn" class="btn secondary" type="button">Kotayı Gör</button>
               <button id="adminQuotaSaveBtn" class="btn" type="button">Kotayı Güncelle</button>
               <button id="adminQuotaFullBtn" class="btn warn" type="button">Kotayı Doldur (Kilitle)</button>
               <button id="adminQuotaClearBtn" class="btn secondary" type="button">Kotayı Sıfırla (0)</button>
@@ -2830,42 +2857,28 @@ GloGeGo APEX integration / deployment notes:
               <button id="adminAddModelBtn" class="btn" type="button" style="flex:1; background:linear-gradient(135deg,#6d28d9,#9333ea);">➕ Yeni Modeli Kaydet</button>
               <button id="adminClearModelFormBtn" class="btn secondary" type="button">Temizle</button>
             </div>
+            <input id="adminCustomModelSearch" class="gp-input" type="search" placeholder="Model adı veya Ticket ara…" aria-label="Model ara" autocomplete="off" />
+            <div id="adminCustomModelSearchCount" class="muted" aria-live="polite"></div>
             <div id="adminCustomModelsList" class="gp-admin-list" style="max-height:280px;"></div>
           </div>
 
           <section class="plus-box" style="background:#111827;border-color:rgba(74,222,128,.28);">
-            <div class="plus-box-title">📊 Admin · Kota Tarifeleri (APEX dahil)</div>
-            <div class="muted">Her işlem, kullanıcının planına göre toplam kotasından düşer. Değerler yüzde puandır; varsayılan kota %100. Kaydettiğinde yeni işlemlere uygulanır.</div>
-            <div class="quota-rate-grid">
-              <span></span><span class="quota-rate-head">Mesaj</span><span class="quota-rate-head">Görsel</span><span class="quota-rate-head">Video</span><span class="quota-rate-head">Dosya</span>
-              <span class="quota-rate-tier">Standart</span>
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="standard" data-quota-kind="message" value="9" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="standard" data-quota-kind="image" value="10" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="standard" data-quota-kind="video" value="20" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="standard" data-quota-kind="file" value="10" />
-              <span class="quota-rate-tier" style="color:#86efac;">Plus</span>
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="plus" data-quota-kind="message" value="2" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="plus" data-quota-kind="image" value="5" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="plus" data-quota-kind="video" value="10" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="plus" data-quota-kind="file" value="5" />
-              <span class="quota-rate-tier" style="color:#c4b5fd;">PRO</span>
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="pro" data-quota-kind="message" value="0.5" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="pro" data-quota-kind="image" value="1" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="pro" data-quota-kind="video" value="3" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="pro" data-quota-kind="file" value="2" />
-              <span class="quota-rate-tier" style="color:#fde68a;">ULTRA</span>
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="ultra" data-quota-kind="message" value="0.1" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="ultra" data-quota-kind="image" value="0.5" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="ultra" data-quota-kind="video" value="1" />
-              <input type="number" min="0" max="100" step="0.1" data-quota-tier="ultra" data-quota-kind="file" value="1" />
-              <span class="quota-rate-tier" style="color:#67e8f9">APEX</span>
-              <input type="number" min="0.001" max="100" step="0.001" data-quota-tier="apex" data-quota-kind="message" value="0.01" />
-              <input type="number" min="0.001" max="100" step="0.001" data-quota-tier="apex" data-quota-kind="image" value="0.05" />
-              <input type="number" min="0.001" max="100" step="0.001" data-quota-tier="apex" data-quota-kind="video" value="0.1" />
-              <input type="number" min="0.001" max="100" step="0.001" data-quota-tier="apex" data-quota-kind="file" value="0.05" />
+            <div class="plus-box-title">📊 Admin · Model Maliyeti ve Ticket Kapasitesi</div>
+            <div class="muted">Ticket yalnızca günlük kapasiteyi artırır. Her model aynı işlem için tüm kullanıcılarda aynı puanı harcar. Birden çok model seçilirse maliyetler toplanır. En yüksek aktif Ticket geçerlidir.</div>
+            <strong>1. Günlük Ticket kapasitesi (puan)</strong>
+            <div id="quotaCapacityGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;"></div>
+            <strong>2. Model başına maliyet (puan)</strong>
+            <div class="muted">Otomatik maliyet modelin erişim seviyesi ve puanından hesaplanır. Tek düğmeyle bütün modelleri düzenleyebilirsin. Sadece değiştirdiğin maliyetler manuel olur.</div>
+            <input id="modelQuotaSearch" class="gp-input" type="search" placeholder="Model adı veya Ticket ara…" aria-label="Kota modeli ara" autocomplete="off" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button id="modelQuotaEditAllBtn" class="btn secondary" type="button" aria-pressed="false">Tüm modelleri düzenle</button>
+              <button id="modelQuotaAutoAllBtn" class="btn secondary hidden" type="button">Tüm modelleri otomatiğe al</button>
+              <button id="modelQuotaDiscardBtn" class="btn secondary hidden" type="button">Değişiklikleri iptal et</button>
             </div>
+            <div id="modelQuotaSearchCount" class="muted" aria-live="polite"></div>
+            <div id="modelQuotaRatesList" style="display:grid;gap:8px;max-height:420px;overflow:auto;"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button id="saveQuotaRatesBtn" class="btn" type="button">Tarifeleri Kaydet</button>
+              <button id="saveQuotaRatesBtn" class="btn" type="button">Kota Ayarlarını Kaydet</button>
               <button id="resetQuotaRatesBtn" class="btn secondary" type="button">Varsayılana Dön</button>
             </div>
             <div id="quotaRatesMsg" class="muted" aria-live="polite"></div>
@@ -2873,11 +2886,11 @@ GloGeGo APEX integration / deployment notes:
 
           <section class="plus-box" style="background:#111827;border-color:rgba(110,168,254,.32);">
             <div class="plus-box-title">📈 Admin · Kullanım İstatistikleri</div>
-            <div class="muted">Kullanıcı bazında toplam kullanım, bugünkü etkinlikler, kota tüketimi ve en çok kullanılan modeller. Rapor, mevcut GP bakiye belgelerinden okunur; ayrı bir istatistik koleksiyonu oluşturulmaz.</div>
+            <div class="muted">Kullanıcı bazında toplam kullanım, bugünkü etkinlikler, yeni sistemin kota puanları ve en çok kullanılan modeller. Rapor son kayıtlı kapasiteyi gösterir; anlık kapasite için Kotayı Gör düğmesini kullan. Ayrı istatistik koleksiyonu yoktur.</div>
             <button id="refreshUsageReportBtn" class="btn secondary" type="button">↻ İstatistikleri Yenile</button>
             <div class="admin-report-kpis">
               <div class="admin-report-kpi"><strong id="usageTodayTotal">—</strong><span>Bugünkü işlemler</span></div>
-              <div class="admin-report-kpi"><strong id="usageTodayQuota">—</strong><span>Bugünkü kota tüketimi</span></div>
+              <div class="admin-report-kpi"><strong id="usageTodayQuota">—</strong><span>Bugünkü yeni kota puanı</span></div>
               <div class="admin-report-kpi"><strong id="usageAllMessages">—</strong><span>Toplam mesaj</span></div>
               <div class="admin-report-kpi"><strong id="usageActiveToday">—</strong><span>Bugün aktif kullanıcı</span></div>
             </div>
@@ -3066,6 +3079,7 @@ GloGeGo APEX integration / deployment notes:
       doc,
       getDocs,
       getDoc,
+      getDocFromServer,
       setDoc,
       updateDoc,
       runTransaction,
@@ -3382,7 +3396,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let userQuotaResetText = "";
     let unlockedModels = [];
     let selectedModelId = "glo-4.0";
-    let quotaRates = { standard: { message: 9, image: 10, video: 20, file: 10 }, plus: { message: 2, image: 5, video: 10, file: 5 }, pro: { message: 0.5, image: 1, video: 3, file: 2 }, ultra: { message: 0.1, image: 0.5, video: 1, file: 1 }, apex: { message:0.01, image:0.05, video:0.1, file:0.05 } };
+    let quotaCapacities = {standard:100,plus:450,pro:1800,ultra:9000,apex:15000};
+    let modelQuotaOverrides = [];
     let customModelsCatalog = [];
     let currentPreviewRawCode = "";
     let activeStoreTab = "product";
@@ -3471,30 +3486,65 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     // GERCEK SUNUCU SAATI: ayni oturumda 5 dakika onbellek kullan.
     // Boylece GP panelini tekrar tekrar acmak gereksiz saat-kontrol yazimi olusturmaz.
     let serverClockCache = null;
+    let accountDisplayName = "";
+    let quotaCycleEnd = 0, quotaTimer = null, quotaReady = false;
+    let quotaData = null, quotaRefreshTask = null, quotaSession = 0;
+    let quotaError = "", quotaBalanceTimer = null;
     const SERVER_CLOCK_CACHE_MS = 5 * 60 * 1000;
     let serverClockInFlight=null;
-    async function getServerDayAndTime(){
-      if(!serverClockInFlight) serverClockInFlight=readCachedServerClock().finally(()=>{serverClockInFlight=null;});
-      return serverClockInFlight;
+    const CLOCK_TIMEOUT_MS = 12000;
+    function withFirestoreDeadline(promise, label, ms = CLOCK_TIMEOUT_MS) {
+      let timer;
+      return Promise.race([promise, new Promise((_,reject)=>{
+        timer=setTimeout(()=>{const err=new Error(label+" zaman aşımına uğradı. İnternet/Firebase bağlantısını kontrol et.");err.code="deadline-exceeded";reject(err);},ms);
+      })]).finally(()=>clearTimeout(timer));
     }
-    async function readCachedServerClock() {
-      const perfNow = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-      if (serverClockCache && perfNow >= serverClockCache.perfAt && (perfNow - serverClockCache.perfAt) < SERVER_CLOCK_CACHE_MS) {
-        const serverMs = serverClockCache.serverMs + (perfNow - serverClockCache.perfAt);
-        const serverDate = new Date(serverMs);
-        return { serverMs, dayKey: serverDate.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }), claimData: null };
+    function quotaErrorMessage(err) {
+      const code=String(err?.code||"").replace(/^firestore\//, "");
+      if(code==="permission-denied"||code==="unauthenticated")return "Firebase erişim izni yok. Yönetici güvenlik kurallarını kontrol etmeli.";
+      if(code==="resource-exhausted")return "Firebase işlem kotası dolmuş olabilir. Daha sonra tekrar dene.";
+      return String(err?.message||"Sunucu saati alınamadı. Tekrar dene.");
+    }
+    async function getServerDayAndTime(){
+      const user=currentUser, generation=quotaSession;
+      if(!user)throw new Error("Oturum açık değil.");
+      if(serverClockInFlight?.user===user && serverClockInFlight?.generation===generation)return serverClockInFlight.promise;
+      const request={user,generation,promise:null};
+      request.promise=readCachedServerClock(user,generation).finally(()=>{if(serverClockInFlight===request)serverClockInFlight=null;});
+      serverClockInFlight=request;
+      return request.promise;
+    }
+    async function readCachedServerClock(user,generation) {
+      const perfNow=performance.now();
+      if(serverClockCache?.user===user && serverClockCache.generation===generation && perfNow>=serverClockCache.perfAt && perfNow-serverClockCache.perfAt<SERVER_CLOCK_CACHE_MS){
+        const serverMs=serverClockCache.serverMs+(perfNow-serverClockCache.perfAt);
+        return {serverMs,dayKey:new Date(serverMs).toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"}),claimData:null};
       }
-      const ref = doc(db, "gpDailyClaims", gpDocId(currentUser));
-      await setDoc(ref, { serverClockCheck: serverTimestamp() }, { merge: true });
-      const snap = await getDoc(ref);
-      const data = snap.data() || {};
-      const ts = data.serverClockCheck;
-      const serverDate = ts?.toDate ? ts.toDate() : new Date();
-      const serverMs = serverDate.getTime();
-      const freshPerfNow = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-      serverClockCache = { serverMs, perfAt: freshPerfNow };
-      const dayKey = serverDate.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
-      return { serverMs, dayKey, claimData: data };
+      const assertSession=()=>{if(currentUser!==user||quotaSession!==generation)throw new Error("Oturum değişti.");};
+      async function readClock(ref,field,patch){
+        assertSession();
+        await withFirestoreDeadline(setDoc(ref,patch,{merge:true}),"Sunucu saati yazımı");
+        assertSession();
+        const snap=await withFirestoreDeadline(getDocFromServer(ref),"Sunucu saati okuması");
+        assertSession();
+        const data=snap.data()||{}, ts=data[field];
+        if(!ts?.toMillis || !Number.isFinite(ts.toMillis()))throw new Error("Sunucu zaman damgası alınamadı.");
+        return {serverMs:ts.toMillis(),data};
+      }
+      let result;
+      try {
+        result=await readClock(doc(db,"gpDailyClaims",gpDocId(user)),"serverClockCheck",{serverClockCheck:serverTimestamp()});
+      } catch(err) {
+        // A ruleset may permit balance updates but reject the daily-claim clock field.
+        // Only fall back on explicit permission errors, not on offline/timeouts (no duplicate network work).
+        const code=String(err?.code||"").replace(/^firestore\//, "");
+        if(code!=="permission-denied")throw err;
+        result=await readClock(doc(db,"gpBalances",gpDocId(user)),"updatedAt",{username:user,usernameKey:normalizeKey(user),updatedAt:serverTimestamp()});
+      }
+      assertSession();
+      const serverMs=result.serverMs;
+      serverClockCache={user,generation,serverMs,perfAt:performance.now()};
+      return {serverMs,dayKey:new Date(serverMs).toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"}),claimData:result.data};
     }
 
     function escapeHtml(str = "") {
@@ -4099,7 +4149,14 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         );
       }
 
-      return verifySavedPassword(existing.data(), password, username);
+      let account = existing.data();
+      if (account.aliasFor) {
+        const root = await getDoc(doc(db, PASSWORD_CREDENTIALS_COLLECTION, account.aliasFor));
+        if (!root.exists()) throw new Error("Kullanıcı adı veya şifre hatalı.");
+        account = root.data();
+      }
+      if (account.activeLoginKey && account.activeLoginKey !== normalizeKey(username)) throw new Error("Kullanıcı adı veya şifre hatalı.");
+      return verifySavedPassword(account, password, username);
     }
 
     async function adminSaveUserPassword(overwrite = false) {
@@ -4113,7 +4170,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         return;
       }
 
-      const username = (usernameEl?.value || "").trim();
+      let username = (usernameEl?.value || "").trim();
       const password = passwordEl?.value || "";
       if (messageEl) messageEl.textContent = "";
       if (!username || (!overwrite && !password)) {
@@ -4134,6 +4191,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (createBtn) createBtn.disabled = true;
       if (resetBtn) resetBtn.disabled = true;
       try {
+        username = await resolveAccountName(username);
         const accountId = await getAccountDocumentId(username);
         const accountRef = doc(db, PASSWORD_CREDENTIALS_COLLECTION, accountId);
         const before = await getDoc(accountRef);
@@ -4151,13 +4209,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             if (!fresh.exists()) {
               throw new Error("Şifre kaydı zaten kaldırılmış. Şimdi “Şifreyi Kaydet” düğmesini kullanabilirsin.");
             }
-            transaction.delete(accountRef);
+            transaction.update(accountRef,{passwordHash:null,passwordSalt:null,passwordIterations:null,updatedAt:serverTimestamp()});
           });
 
           if (messageEl) messageEl.textContent = `“${username}” hesabının eski şifre kaydı kaldırıldı. Kullanıcı adı ve şifre kutusunu kontrol edip şimdi “Şifreyi Kaydet” düğmesine bas. Diğer kullanıcı verileri korunuyor.`;
           // Şifre alanını bilerek temizleme: kullanıcı hemen ardından aynı şifreyi yeniden kaydedebilir.
         } else {
-          if (before.exists()) {
+          if (before.exists() && before.data().passwordHash) {
             throw new Error("Bu hesapta şifre kaydı zaten var. Önce “Şifre Kaydını Sıfırla” düğmesine bas; sonra yeniden kaydet.");
           }
 
@@ -4165,7 +4223,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const passwordHash = await derivePasswordHash(password, salt, PASSWORD_HASH_ITERATIONS);
           await runTransaction(db, async (transaction) => {
             const fresh = await transaction.get(accountRef);
-            if (fresh.exists()) {
+            if (fresh.exists() && fresh.data().passwordHash) {
               throw new Error("Şifre kaydı bu sırada oluşturuldu. Güvenlik için üzerine yazılmadı; gerekiyorsa sıfırla ve tekrar dene.");
             }
             transaction.set(accountRef, {
@@ -4175,9 +4233,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
               passwordSalt: salt,
               passwordIterations: PASSWORD_HASH_ITERATIONS,
               credentialVersion: 1,
-              createdAt: serverTimestamp(),
+              createdAt: fresh.data()?.createdAt || serverTimestamp(),
               updatedAt: serverTimestamp()
-            });
+            }, {merge:true});
           });
 
           if (messageEl) messageEl.textContent = `“${username}” hesabının şifresi kaydedildi.`;
@@ -4295,37 +4353,42 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return { thinking: 5, analysis: 10, cycleHours: 24, tier: "standard" };
     }
 
-    const DEFAULT_QUOTA_RATES = {
-      standard: { message: 9, image: 10, video: 20, file: 10 },
-      plus: { message: 2, image: 5, video: 10, file: 5 },
-      pro: { message: 0.5, image: 1, video: 3, file: 2 },
-      ultra: { message: 0.1, image: 0.5, video: 1, file: 1 }, apex: { message:0.01, image:0.05, video:0.1, file:0.05 }
-    };
-
-    function getQuotaTier() {
-      if (isApexActive()) return "apex";
-      if (hasUltraAccess()) return "ultra";
-      if (isProActive(currentPro)) return "pro";
-      if (isPlusActive(currentPlus)) return "plus";
+    const QUOTA_KINDS = ["message", "image", "video", "file"];
+    const QUOTA_TIERS = ["standard", "plus", "pro", "ultra", "apex"];
+    const DEFAULT_QUOTA_CAPACITIES = {standard:100,plus:450,pro:1800,ultra:9000,apex:15000};
+    const QUOTA_TIER_LABELS = {standard:"Standart",plus:"PLUS",pro:"PRO",ultra:"ULTRA",apex:"APEX"};
+    function quotaClockNow() { const ms = estimatedServerMs(); return Number.isFinite(ms) ? ms : Date.now(); }
+    function quotaMembershipTier(members, now = quotaClockNow()) {
+      for (const tier of [...QUOTA_TIERS].reverse()) {
+        if (tier === "standard") continue;
+        const raw=members[tier]?.[`${tier}Until`];
+        const end=raw?.toMillis?.() ?? (raw ? new Date(raw).getTime() : 0);
+        if (end > now) return tier;
+      }
       return "standard";
     }
-
-    function normalizeQuotaRates(raw) {
-      const out = {};
-      for (const tier of ["standard", "plus", "pro", "ultra", "apex"]) {
-        out[tier] = {};
-        for (const kind of ["message", "image", "video", "file"]) {
-          const value = Number(raw?.[tier]?.[kind]);
-          out[tier][kind] = Number.isFinite(value) ? Math.min(100, Math.max(tier === "apex" ? 0.001 : 0, value)) : DEFAULT_QUOTA_RATES[tier][kind];
-        }
-      }
+    function getQuotaTier() {return quotaMembershipTier({plus:currentPlus,pro:currentPro,ultra:currentUltra,apex:currentApex});}
+    function normalizeQuotaCapacities(raw, version = 0) {
+      if(Number(version)<4 && Number(raw?.apex)===90000) raw={...raw,apex:15000};
+      const out={}; let previous=1;
+      for(const tier of QUOTA_TIERS){const n=Number(raw?.[tier]);out[tier]=Math.max(previous,Number.isFinite(n)&&n>=1?Math.min(10000000,Math.round(n)):DEFAULT_QUOTA_CAPACITIES[tier]);previous=out[tier];}
       return out;
     }
-
-    function getQuotaCost(kind) {
-      const tier = getQuotaTier();
-      const value = Number(quotaRates?.[tier]?.[kind]);
-      return Number.isFinite(value) ? Math.max(0, value) : DEFAULT_QUOTA_RATES[tier][kind];
+    function getQuotaCapacity(tier=getQuotaTier()){return quotaCapacities[tier] || 100;}
+    function quotaPercent(used,max){return Math.min(100,Math.max(0,100*(Number(used)||0)/Math.max(1,Number(max)||100)));}
+    function autoModelQuota(model) {
+      const base={standard:8,plus:12,pro:18,ultra:24,apex:36,promo_only:20}[model?.tier] || 8;
+      const score=Number(model?.score); const quality=Number.isFinite(score)?Math.max(0,Math.min(100,score)):80;
+      const message=Math.max(1,base+(quality-80)/10);
+      return Object.fromEntries(QUOTA_KINDS.map((k,i)=>[k,Math.round(message*[1,1.25,2.5,1.5][i]*100)/100]));
+    }
+    function normalizeModelQuotaOverrides(raw){
+      if(!Array.isArray(raw))return [];
+      return raw.filter(x=>typeof x?.id==="string" && QUOTA_KINDS.every(k=>Number.isFinite(Number(x[k]))&&Number(x[k])>=0.01&&Number(x[k])<=1000000)).map(x=>({id:x.id,...Object.fromEntries(QUOTA_KINDS.map(k=>[k,Number(x[k])]))}));
+    }
+    function getModelQuota(model){return modelQuotaOverrides.find(x=>x.id===model?.id)||autoModelQuota(model);}
+    function getQuotaCost(kind,models=getSelectedModels()) {
+      return Math.round((models.length?models:[getCurrentModelObject()]).reduce((sum,m)=>sum+getModelQuota(m)[kind],0)*1000)/1000;
     }
 
     function selectedModelStorageKey(username = currentUser) {
@@ -4353,74 +4416,87 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     // Sohbetlerde hesap adı gösterilir; düzenlenebilir profil bulunmaz.
     function getMessageIdentityFields() {
       return {
-        senderDisplayName: isAdmin ? "Admin" : String(currentUser || "Kullanıcı"),
+        senderDisplayName: isAdmin ? "Admin" : String(accountDisplayName || currentUser || "Kullanıcı"),
         senderTier: isApexActive() ? "apex" : getQuotaTier(), senderAvatar: isAdmin ? "🛠️" : ""
       };
     }
 
-    async function recordUsage(kind, model) {
-      if (!currentUser || isAdmin) return;
-      const normalizedKind = ["message", "image", "video", "file"].includes(kind) ? kind : "message";
-      const cost = getQuotaCost(normalizedKind);
-      const tier = getQuotaTier();
-      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }).replaceAll("-", "");
-      const modelId = String(model?.id || "unknown").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "unknown";
-      const modelName = String(model?.name || model?.id || "Bilinmeyen model").slice(0, 80);
-      userQuotaUsed = Math.round((Math.max(0, Number(userQuotaUsed) || 0) + cost) * 1000) / 1000;
-      updateComposerState();
-      const ref = doc(db, "gpBalances", gpDocId(currentUser));
-      const statsPatch = {
-        username: currentUser,
-        usernameKey: normalizeKey(currentUser),
-        quotaUsed: increment(cost),
-        [`usageTotal_${normalizedKind}`]: increment(1),
-        [`usageDay_${today}_${normalizedKind}`]: increment(1),
-        [`usageDay_${today}_quota`]: increment(cost),
-        [`usageModel__${modelId}`]: increment(1),
-        [`usageModelName__${modelId}`]: modelName,
-        usageLastModel: modelName,
-        usageLastPlan: tier,
-        usageLastAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        updatedAtClient: Date.now()
-      };
-      try { await setDoc(ref, statsPatch, { merge: true }); }
-      catch (err) { console.warn("Kota / kullanım istatistiği kaydedilemedi:", err); }
+    function usagePatch(kind, models) {
+      const cost=getQuotaCost(kind,models), tier=getQuotaTier();
+      const today=new Date(quotaClockNow()).toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"}).replaceAll("-", "");
+      const patch={username:currentUser,usernameKey:normalizeKey(currentUser),quotaUsed:increment(cost),quotaMax:getQuotaCapacity(tier),
+        [`usageTotal_${kind}`]:increment(1),[`usageDay_${today}_${kind}`]:increment(1),[`usageDay_${today}_quotaPoints`]:increment(cost),
+        usageLastModel:models.map(m=>m.name).join(" + "),usageLastPlan:tier,usageLastAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedAtClient:Date.now()};
+      for(const model of models){const key=String(model.id||"unknown").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,64)||"unknown";
+        patch[`usageModel__${key}`]=increment(1);patch[`usageModelName__${key}`]=String(model.name||model.id).slice(0,80);}
+      return patch;
     }
-
-    function setQuotaRateInputs(rates) {
-      const clean = normalizeQuotaRates(rates);
-      document.querySelectorAll("[data-quota-tier][data-quota-kind]").forEach((input) => {
-        const tier = input.dataset.quotaTier;
-        const kind = input.dataset.quotaKind;
-        if (clean[tier] && clean[tier][kind] !== undefined) input.value = String(clean[tier][kind]);
-      });
-    }
-
-    async function saveQuotaRates(reset = false) {
-      if (!isAdmin) return;
-      const msg = document.getElementById("quotaRatesMsg");
-      const next = reset ? DEFAULT_QUOTA_RATES : { standard: {}, plus: {}, pro: {}, ultra: {}, apex: {} };
-      if (!reset) {
-        for (const tier of ["standard", "plus", "pro", "ultra", "apex"]) {
-          for (const kind of ["message", "image", "video", "file"]) {
-            const input = document.querySelector(`[data-quota-tier="${tier}"][data-quota-kind="${kind}"]`);
-            const value = Number(String(input?.value ?? "").replace(",", "."));
-            if (!Number.isFinite(value) || value < (tier === "apex" ? 0.001 : 0) || value > 100) {
-              if (msg) msg.textContent = tier === "apex" ? "APEX tüketimi 0,001 ile 100 arasında olmalı; sıfır olamaz." : "Her kota değeri 0 ile 100 arasında olmalı.";
-              input?.focus();
-              return;
-            }
-            next[tier][kind] = value;
-          }
-        }
-      }
+    // Commit the successful message (or upload completion) and its quota charge together.
+    // Same number of writes as before; no balance read per message.
+    let quotaCommitBusy=false;
+    async function commitQuotaMessage(ref,data,kind,models,merge=false){
+      if(isAdmin){await setDoc(ref,data,{merge});return ref;}
+      if(quotaCommitBusy)throw new Error("Başka bir işlem tamamlanıyor. Tekrar dene.");
+      const user=currentUser; quotaCommitBusy=true;
       try {
-        await setDoc(statusDocRef, { quotaRates: normalizeQuotaRates(next), updatedAt: serverTimestamp() }, { merge: true });
-        quotaRates = normalizeQuotaRates(next);
-        setQuotaRateInputs(quotaRates);
-        if (msg) msg.textContent = "✅ Kota tarifeleri kaydedildi.";
-      } catch (err) { if (msg) msg.textContent = err?.message || "Tarifeler kaydedilemedi."; }
+      if(!quotaReady || estimatedServerMs()>=quotaCycleEnd){if(!(await ensureQuotaCycle()))throw new Error("Kota doğrulanamadı.");}
+      if(currentUser!==user)throw new Error("Oturum değişti.");
+      const chosen=models.length?models:[getCurrentModelObject()];
+      if(userQuotaUsed+getQuotaCost(kind,chosen)>getQuotaCapacity()+0.000001)throw new Error("Kullanım kotası yetersiz.");
+      const batch=writeBatch(db);batch.set(ref,data,{merge});batch.set(doc(db,"gpBalances",gpDocId(currentUser)),usagePatch(kind,chosen),{merge:true});
+      await batch.commit();return ref;
+      } finally {quotaCommitBusy=false;}
+    }
+    // All model editing and searching are local; only Save writes to Firestore.
+    let quotaEditorOpen=false, quotaEditorDirty=false, quotaEditorSignature="", quotaEditorSaving=false;
+    function modelSearchKey(value){return String(value||"").toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("ı","i");}
+    function filterAdminModelRows(listId, inputId, rowSelector, countId){
+      const list=document.getElementById(listId), input=document.getElementById(inputId), count=document.getElementById(countId);
+      if(!list)return;
+      const tokens=modelSearchKey(input?.value).trim().split(/\s+/).filter(Boolean);
+      const rows=[...list.querySelectorAll(rowSelector)];let visible=0;
+      for(const row of rows){const hay=modelSearchKey(row.dataset.modelSearch);const match=tokens.every(t=>hay.includes(t));row.classList.toggle("hidden",!match);if(match)visible++;}
+      if(count)count.textContent=visible?`${visible} / ${rows.length} model`:"Aramaya uygun model bulunamadı.";
+    }
+    function filterQuotaModels(){filterAdminModelRows("modelQuotaRatesList","modelQuotaSearch","[data-model-quota-row]","modelQuotaSearchCount");}
+    function filterCustomModels(){filterAdminModelRows("adminCustomModelsList","adminCustomModelSearch","[data-model-search]","adminCustomModelSearchCount");}
+    function quotaSettingsSignature(){return JSON.stringify([quotaCapacities,modelQuotaOverrides,getAllModels().map(m=>[m.id,m.name,m.tier,m.score])]);}
+    function updateQuotaEditorControls(){
+      const btn=document.getElementById("modelQuotaEditAllBtn");
+      if(btn){btn.textContent=quotaEditorOpen?"Düzenlemeyi kapat":"Tüm modelleri düzenle";btn.setAttribute("aria-pressed",String(quotaEditorOpen));btn.disabled=quotaEditorSaving;}
+      document.getElementById("modelQuotaAutoAllBtn")?.classList.toggle("hidden",!quotaEditorOpen);
+      document.getElementById("modelQuotaDiscardBtn")?.classList.toggle("hidden",!quotaEditorDirty);
+      document.querySelectorAll("[data-model-quota-kind]").forEach(input=>input.disabled=!quotaEditorOpen||quotaEditorSaving);
+      document.querySelectorAll("[data-model-quota-auto]").forEach(button=>{button.classList.toggle("hidden",!quotaEditorOpen||button.closest("[data-model-quota-row]").dataset.manual!=="true");button.disabled=quotaEditorSaving;});
+    }
+    function markQuotaDraft(){quotaEditorDirty=true;updateQuotaEditorControls();const msg=document.getElementById("quotaRatesMsg");if(msg)msg.textContent="Kaydedilmemiş değişiklikler var.";}
+    function setQuotaRowMode(row,manual){row.dataset.manual=String(manual);const mode=row.querySelector("[data-model-quota-mode]");if(mode)mode.textContent=manual?"Manuel":"Otomatik";}
+    function resetQuotaModelRow(row){const model=getAllModels().find(m=>m.id===row.dataset.modelQuotaRow);if(!model)return;const costs=autoModelQuota(model);row.querySelectorAll("[data-model-quota-kind]").forEach(input=>input.value=costs[input.dataset.modelQuotaKind]);setQuotaRowMode(row,false);}
+    function setQuotaRateInputs(force=false){
+      if(!isAdmin)return;
+      const signature=quotaSettingsSignature();
+      if(!force&&quotaEditorDirty){if(signature!==quotaEditorSignature&&!quotaEditorSaving)document.getElementById("quotaRatesMsg").textContent="Sunucudaki model veya kota ayarları değişti. Değişiklikleri iptal edip güncel ayarları yeniden aç.";return;}
+      if(!force&&signature===quotaEditorSignature)return;
+      quotaEditorSignature=signature;
+      const cap=document.getElementById("quotaCapacityGrid"), list=document.getElementById("modelQuotaRatesList");
+      if(cap){cap.innerHTML=QUOTA_TIERS.map(t=>`<label class="muted">${QUOTA_TIER_LABELS[t]}<input class="gp-input" type="number" min="1" max="10000000" step="1" data-quota-capacity="${t}" value="${quotaCapacities[t]}"></label>`).join("");cap.querySelectorAll("input").forEach(input=>input.addEventListener("input",markQuotaDraft));}
+      if(list){list.innerHTML=getAllModels().map(m=>{const costs=getModelQuota(m), custom=modelQuotaOverrides.some(x=>x.id===m.id);return `<div style="border:1px solid var(--line);border-radius:10px;padding:9px;display:grid;gap:6px;" data-model-quota-row="${escapeHtml(m.id)}" data-model-search="${escapeHtml([m.name,m.id,m.tier||"standard",m.tier==="standard"?"standart":""].join(" "))}" data-manual="${custom}"><div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center;"><strong>${escapeHtml(m.name)} <small class="muted">${escapeHtml(m.tier||"standard")}</small></strong><span class="muted" data-model-quota-mode>${custom?"Manuel":"Otomatik"}</span><button type="button" class="btn secondary hidden" style="padding:5px 8px;font-size:11px;" data-model-quota-auto>Otomatiğe al</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;">${QUOTA_KINDS.map((k,i)=>`<label class="muted">${["Mesaj","Görsel","Video","Dosya"][i]}<input class="gp-input" style="padding:7px 3px;font-size:12px" type="number" min="0.01" max="1000000" step="0.001" data-model-quota-kind="${k}" value="${costs[k]}" disabled></label>`).join("")}</div></div>`;}).join("");
+        list.querySelectorAll("[data-model-quota-kind]").forEach(input=>input.addEventListener("input",()=>{setQuotaRowMode(input.closest("[data-model-quota-row]"),true);markQuotaDraft();}));
+        list.querySelectorAll("[data-model-quota-auto]").forEach(button=>button.addEventListener("click",()=>{if(!isAdmin||!quotaEditorOpen||quotaEditorSaving)return;resetQuotaModelRow(button.closest("[data-model-quota-row]"));markQuotaDraft();}));
+      }
+      filterQuotaModels();updateQuotaEditorControls();
+    }
+    async function saveQuotaRates(reset=false){
+      if(!isAdmin||quotaEditorSaving)return;
+      const msg=document.getElementById("quotaRatesMsg"), capacities={...DEFAULT_QUOTA_CAPACITIES}, overrides=[];
+      if(!reset){if(quotaEditorSignature!==quotaSettingsSignature()){msg.textContent="Sunucudaki ayarlar değişti. Önce değişiklikleri iptal et.";return;}
+        let previous=0;for(const tier of QUOTA_TIERS){const n=Number(document.querySelector(`[data-quota-capacity="${tier}"]`)?.value);if(!Number.isInteger(n)||n<1||n>10000000||n<previous){msg.textContent="Kapasiteler 1–10.000.000 arasında tam sayı ve artan sırada olmalı.";return;}capacities[tier]=n;previous=n;}
+        for(const row of document.querySelectorAll("[data-model-quota-row]")){if(row.dataset.manual!=="true")continue;const item={id:row.dataset.modelQuotaRow};for(const k of QUOTA_KINDS){const n=Number(row.querySelector(`[data-model-quota-kind="${k}"]`)?.value);if(!Number.isFinite(n)||n<0.01||n>1000000){msg.textContent="Model maliyeti 0,01–1.000.000 puan olmalı.";return;}item[k]=Math.round(n*1000)/1000;}overrides.push(item);}}
+      else if(!confirm("Ticket kapasiteleri ve bütün model maliyetleri varsayılana dönsün mü?"))return;
+      quotaEditorSaving=true;updateQuotaEditorControls();
+      const controls=[...document.querySelectorAll("[data-quota-capacity],#saveQuotaRatesBtn,#resetQuotaRatesBtn,#modelQuotaAutoAllBtn,#modelQuotaDiscardBtn")];controls.forEach(el=>el.disabled=true);
+      try{await setDoc(statusDocRef,{quotaCapacities:capacities,quotaCapacityVersion:4,modelQuotaOverrides:overrides,updatedAt:serverTimestamp()},{merge:true});quotaCapacities=capacities;modelQuotaOverrides=overrides;quotaEditorDirty=false;quotaEditorOpen=false;setQuotaRateInputs(true);msg.textContent="✅ Kota ayarları kaydedildi.";}catch(err){msg.textContent=err.message||"Kota ayarları kaydedilemedi.";}
+      finally{quotaEditorSaving=false;controls.forEach(el=>el.disabled=false);document.querySelectorAll("[data-quota-capacity]").forEach(el=>el.disabled=false);updateQuotaEditorControls();}
     }
 
     async function loadUsageReport() {
@@ -4452,7 +4528,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           }
           if (rowToday > 0) activeToday++;
           todayTotal += rowToday;
-          todayQuota += Number(r[`usageDay_${today}_quota`] || 0);
+          todayQuota += Number(r[`usageDay_${today}_quotaPoints`] || 0);
           for (const day of recentDays) {
             const dayCount = Object.keys(kindLabels).reduce((sum, kind) => sum + (Number(r[`usageDay_${day.key}_${kind}`]) || 0), 0);
             dailyTotals.set(day.key, (dailyTotals.get(day.key) || 0) + dayCount);
@@ -4468,7 +4544,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         });
         const el = (id) => document.getElementById(id);
         if (el("usageTodayTotal")) el("usageTodayTotal").textContent = String(todayTotal);
-        if (el("usageTodayQuota")) el("usageTodayQuota").textContent = `${formatQuotaDecimal(todayQuota)}%`;
+        if (el("usageTodayQuota")) el("usageTodayQuota").textContent = `${formatQuotaDecimal(todayQuota)} puan`;
         if (el("usageAllMessages")) el("usageAllMessages").textContent = String(allMessages);
         if (el("usageActiveToday")) el("usageActiveToday").textContent = String(activeToday);
         const maxDaily = Math.max(1, ...Array.from(dailyTotals.values()));
@@ -4494,7 +4570,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const topModel = topModelEntry ? (r[`usageModelName__${topModelEntry[0].slice("usageModel__".length)}`] || topModelEntry[0].slice("usageModel__".length)) : "—";
           const messageCount = Number(r.usageTotal_message || 0);
           const detail = `📩 ${messageCount} mesaj · 🖼 ${Number(r.usageTotal_image || 0)} · 🎥 ${Number(r.usageTotal_video || 0)} · 📎 ${Number(r.usageTotal_file || 0)}`;
-          return `<div class="admin-report-row"><strong>${escapeHtml(username)}<small style="display:block;color:#94a3b8;font-weight:500;">${detail}</small><small style="display:block;color:#64748b;font-weight:500;">En çok: ${escapeHtml(topModel)}</small></strong><span>${total} işlem</span><span>${daily} bugün</span><span>${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)}%</span></div>`;
+          return `<div class="admin-report-row"><strong>${escapeHtml(username)}<small style="display:block;color:#94a3b8;font-weight:500;">${detail}</small><small style="display:block;color:#64748b;font-weight:500;">En çok: ${escapeHtml(topModel)}</small></strong><span>${total} işlem</span><span>${daily} bugün</span><span>${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)} puan<small style="display:block">Son kayıtlı kapasite</small></span></div>`;
         }).join("") : `<div class="muted">Kullanım verisi bulunamadı.</div>`;
         if (msg) msg.textContent = `✅ ${rows.length} hesap incelendi · Bugün: ${new Date().toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}`;
       } catch (err) { if (msg) msg.textContent = err?.message || "İstatistikler okunamadı. Firestore kurallarını kontrol et."; }
@@ -4562,6 +4638,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const chipEl = document.getElementById("activeModelChip");
       if (chipEl) chipEl.classList.toggle("hidden", !!isAdmin);
       populateModelSelectDropdowns();
+      updateUserQuotaUI();
     }
 
     function populateModelSelectDropdowns() {
@@ -4575,7 +4652,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     function isUserQuotaExhausted() {
       if (isAdmin) return false;
-      const maxVal = Number(userQuotaMax);
+      const maxVal = getQuotaCapacity();
       const usedVal = Number(userQuotaUsed);
       if (!Number.isFinite(maxVal) || maxVal <= 0) return false;
       return Number.isFinite(usedVal) && usedVal >= maxVal;
@@ -4587,29 +4664,31 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return Number.isInteger(num) ? String(num) : String(Number(num.toFixed(2)));
     }
 
-    function checkUserQuotaOrBlock(kind = "") {
+    async function checkUserQuotaOrBlock(kind = "") {
       if (isAdmin) return true;
-      const max = Math.min(100, Math.max(0, Number(userQuotaMax) || 100));
+      if (!quotaReady || estimatedServerMs() >= quotaCycleEnd) {
+        if (!(await ensureQuotaCycle())) { showAppNotice("Kullanım kotası doğrulanamadı. Bağlantıyı kontrol edip tekrar dene."); return false; }
+      }
+      const max = getQuotaCapacity();
       const used = Math.max(0, Number(userQuotaUsed) || 0);
       const resetInfo = userQuotaResetText ? ` Kotanın yenileneceği zaman: ${userQuotaResetText}` : "";
       if (used >= max) {
-        const msg = `⚠️ Kullanım kotanız doldu (${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)}%). Şu anda mesaj gönderemez veya işlem yapamazsınız.${resetInfo}`;
+        const msg = `⚠️ Kullanım kotanız doldu (${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)} puan). Şu anda mesaj gönderemez veya işlem yapamazsınız.${resetInfo}`;
         if (statusLine) statusLine.textContent = msg;
         showAppNotice(msg);
         return false;
       }
       if (kind) {
-        const tier = getQuotaTier();
         const cost = getQuotaCost(kind);
         const usageLabel = { message: "mesaj", image: "görsel", video: "video", file: "dosya" }[kind] || "işlem";
         if (used + cost > max + 0.000001) {
           const remaining = Math.max(0, max - used);
-          const msg = `⚠️ Bu ${usageLabel} kotanızı aşacağı için gönderilemedi. Kalan: %${formatQuotaDecimal(remaining)} · İşlem maliyeti: %${formatQuotaDecimal(cost)}.${resetInfo}`;
+          const msg = `⚠️ Bu ${usageLabel} kotanızı aşacağı için gönderilemedi. Kalan: ${formatQuotaDecimal(remaining)} puan · İşlem maliyeti: ${formatQuotaDecimal(cost)} puan.${resetInfo}`;
           if (statusLine) statusLine.textContent = msg;
           showAppNotice(msg);
           return false;
         }
-        const msg = `📊 Bu ${usageLabel} ${tier.toUpperCase()} kotanızdan %${formatQuotaDecimal(cost)} tüketir.`;
+        const msg = `📊 Bu ${usageLabel} ${formatQuotaDecimal(cost)} kota puanı tüketir.`;
         if (statusLine && used >= max * 0.75) statusLine.textContent = msg;
       }
       return true;
@@ -4623,22 +4702,26 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const resetTxt = document.getElementById("userQuotaResetTxt");
       if (!box) return;
       const used = Math.max(0, Number(userQuotaUsed) || 0);
-      const max = Math.max(0.1, Number(userQuotaMax) || 10);
-      const pct = Math.min(100, Math.max(0, (used / max) * 100));
-      if (nums) nums.textContent = `${formatQuotaDecimal(used)}% / ${formatQuotaDecimal(max)}%`;
+      const max = getQuotaCapacity();
+      const pct = quotaPercent(used,max);
+      if (nums) nums.textContent = `Kalan %${formatQuotaDecimal(100-pct)}`;
       if (bar) {
-        bar.style.width = `${pct}%`;
+        bar.style.width = `${100-pct}%`;
         bar.classList.toggle("warn", pct >= 75 && pct < 100);
         bar.classList.toggle("full", pct >= 100);
       }
       if (statusTxt) {
         statusTxt.textContent = used >= max
           ? "⚠️ Kullanım kotanız doldu. Kota boşalana kadar mesaj gönderemez ve işlem yapamazsınız."
-          : `Kullanılan: ${formatQuotaDecimal(used)} · Kalan: ${formatQuotaDecimal(Math.max(0, max - used))}`;
+          : `Kullanılan: %${formatQuotaDecimal(pct)} · ${formatQuotaDecimal(Math.min(used,max))} / ${formatQuotaDecimal(max)} puan · ${QUOTA_TIER_LABELS[getQuotaTier()]}`;
         statusTxt.style.color = used >= max ? "#f87171" : "var(--muted)";
       }
+      const costTxt=document.getElementById("userQuotaModelCostTxt");
+      if(costTxt) costTxt.textContent=`Seçili model(ler): ${formatQuotaDecimal(getQuotaCost("message"))} puan / mesaj`;
       if (resetTxt) {
-        resetTxt.textContent = userQuotaResetText ? `⏳ Kota boşalma zamanı: ${userQuotaResetText}` : "";
+        resetTxt.textContent = isAdmin ? "" : quotaError ? `⚠️ ${quotaError}` : userQuotaResetText ? `⏳ Otomatik yenilenme: ${userQuotaResetText}` : "Sunucu saati doğrulanıyor…";
+        const retry=document.getElementById("quotaRetryBtn");
+        if(retry){retry.classList.toggle("hidden",isAdmin||!quotaError);retry.disabled=!!quotaRefreshTask;}
       }
     }
 
@@ -4739,10 +4822,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       updatePlusPill();
       updatePlusStatusText();
 
+      userQuotaMax = getQuotaCapacity();
       const quotaFull = isUserQuotaExhausted();
       const canWrite = isAdmin || (chatOpen && !quotaFull);
       messageInput.placeholder = quotaFull
-        ? `Kotanız doldu (${formatQuotaDecimal(userQuotaUsed)}/${formatQuotaDecimal(userQuotaMax)}). ${userQuotaResetText ? "Boşalma: " + userQuotaResetText : ""}`
+        ? `Kotanız doldu (%${formatQuotaDecimal(quotaPercent(userQuotaUsed,userQuotaMax))}). ${userQuotaResetText ? "Boşalma: " + userQuotaResetText : ""}`
         : (canWrite ? "Mesaj yaz... (Canlı kod önizleme için mesajın en başına * koyun)" : "GloGeGo müsait değil");
       sendBtn.disabled = !canWrite;
       imageBtn.disabled = !canWrite;
@@ -4760,7 +4844,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         statusToggleBtn.classList.add(chatOpen ? "open" : "closed");
         statusLine.textContent = chatOpen ? "Sohbet açık." : "Sohbet kapalı.";
       } else if (quotaFull) {
-        statusLine.textContent = `⚠️ Kotanız doldu (${formatQuotaDecimal(userQuotaUsed)}/${formatQuotaDecimal(userQuotaMax)}).${userQuotaResetText ? " Boşalma zamanı: " + userQuotaResetText : ""}`;
+        statusLine.textContent = `⚠️ Kotanız doldu (%${formatQuotaDecimal(quotaPercent(userQuotaUsed,userQuotaMax))}).${userQuotaResetText ? " Boşalma zamanı: " + userQuotaResetText : ""}`;
       } else {
         statusLine.textContent = chatOpen ? "" : "GloGeGo müsait değil";
       }
@@ -4782,7 +4866,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         return `
           <div class="thread ${selectedThread === thread ? "active" : ""}" data-thread="${escapeHtml(thread)}">
             <div class="name" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span>${escapeHtml(thread)}</span>
+              <span>${escapeHtml(data.senderDisplayName || thread)}</span>
               ${modelInfo ? `<span class="msg-model-badge">${escapeHtml(modelInfo)}</span>` : ""}
             </div>
             <div class="last">
@@ -4817,12 +4901,14 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     function openSettingsModal() {
+      updateAccountNameUI();
       checkAndResetRights();
       updateSettingsUI();
       const adminGiftCenter = document.getElementById("adminGiftCenter");
       const adminGiftShortcut = document.getElementById("adminGiftShortcut");
       adminGiftCenter?.classList.toggle("hidden", !isAdmin);
       adminGiftShortcut?.classList.toggle("hidden", !isAdmin);
+      document.getElementById("opAccountBox")?.classList.toggle("hidden", !isAdmin);
       if (isAdmin) void loadAdminGiftCenter(false);
       settingsModal.classList.remove("hidden");
       if (settingsInterval) clearInterval(settingsInterval);
@@ -4851,7 +4937,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       el.style.color = ok ? "#86efac" : (message ? "#ffb4b4" : "var(--muted)");
     }
 
-    function getAdminGiftTargetUser() {
+    async function getAdminGiftTargetUser() {
       const input = document.getElementById("adminGiftTargetUser");
       const user = String(input?.value || "").trim();
       const info = document.getElementById("adminGiftTargetInfo");
@@ -4861,9 +4947,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         input?.focus();
         return "";
       }
-      if (user.length < 3 || user.length > 32 || /\s/.test(user)) {
-        if (info) info.textContent = "Kullanıcı adı 3–32 karakter olmalı ve boşluk içermemeli.";
-        setAdminGiftMsg("Geçerli bir kullanıcı adı yaz (3–32 karakter, boşluksuz).");
+      if (user.length < 3 || user.length > 32) {
+        if (info) info.textContent = "Kullanıcı adı 3–32 karakter olmalı.";
+        setAdminGiftMsg("Geçerli bir kullanıcı adı yaz (3–32 karakter).");
         input?.focus();
         return "";
       }
@@ -4871,8 +4957,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         setAdminGiftMsg("Admin hesabına buradan ödül verilemez.");
         return "";
       }
-      if (info) info.textContent = `Hedef kullanıcı: ${user}`;
-      return user;
+      try {
+        const resolved = await resolveAccountName(user);
+        if (info) info.textContent = `Hedef kullanıcı: ${user}`;
+        return resolved;
+      } catch (err) { setAdminGiftMsg(err.message || "Hesap doğrulanamadı."); return ""; }
     }
 
     function setAdminGiftProductPicker(open) {
@@ -4950,7 +5039,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function grantAdminGp() {
       if (!isAdmin) return;
-      const user = getAdminGiftTargetUser();
+      const user = await getAdminGiftTargetUser();
       const amount = normalizeGpNumber(document.getElementById("adminGiftGpAmount")?.value, 0);
       if (!user) return;
       if (amount <= 0) return setAdminGiftMsg("Verilecek GP miktarı 1 veya daha büyük olmalı.");
@@ -4973,7 +5062,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function grantAdminMembership(tier) {
       if (!isAdmin || !["pro", "ultra", "apex"].includes(tier)) return;
-      const user = getAdminGiftTargetUser();
+      const user = await getAdminGiftTargetUser();
       const inputId = tier === "apex" ? "adminGiftApexDays" : tier === "pro" ? "adminGiftProDays" : "adminGiftUltraDays";
       const btnId = tier === "apex" ? "adminGiftApexBtn" : tier === "pro" ? "adminGiftProBtn" : "adminGiftUltraBtn";
       const requestedDays = normalizeGpNumber(document.getElementById(inputId)?.value, 0);
@@ -5006,7 +5095,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function grantAdminProductStock(productId, button) {
       if (!isAdmin) return;
-      const user = getAdminGiftTargetUser();
+      const user = await getAdminGiftTargetUser();
       const product = adminGiftProducts.find((item) => item.id === productId);
       if (!user) return;
       if (!product || product.isInventoryItem !== true) return setAdminGiftMsg("Bu kayıt envanter ürünü değil.");
@@ -5139,7 +5228,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const modelBadgeHtml = (!isSenderAdmin && docData.modelName)
         ? `<span class="msg-model-badge" title="Kullanılan Model">🤖 ${escapeHtml(docData.modelName)}${docData.actionKind && isAdmin ? ` · ${escapeHtml(docData.actionKind)}` : ""}</span>`
         : "";
-      const senderName = String(docData.sender || "Kullanıcı");
+      const senderName = String((docData.sender === currentUser && !isAdmin ? accountDisplayName : docData.senderDisplayName) || docData.sender || "Kullanıcı");
       const senderAvatar = docData.sender === ADMIN_USER ? "🛠️" : "";
       const metaLeftHtml = `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${senderAvatar ? `<span aria-hidden="true">${escapeHtml(senderAvatar)}</span>` : ""}<strong>${escapeHtml(senderName)}</strong>${modelBadgeHtml}</span>`;
 
@@ -5348,11 +5437,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const threadId = isAdmin ? selectedThread : currentUser;
       if (!threadId) return showAppNotice("Önce bir sohbet seç.");
       if (!isAdmin && !chatOpen) return showAppNotice("GloGeGo müsait değil.");
-      if (!checkUserQuotaOrBlock("file")) return;
+      if (!(await checkUserQuotaOrBlock("file"))) return;
       if (!file) return;
       if (file.size > FILE_MAX_SIZE) return showAppNotice("Dosya 25 MB sınırını geçti.");
 
       const activeModel = getCurrentModelObject();
+      const activeModels = isAdmin ? [] : getSelectedModels();
       const messageRef = doc(collection(db, "messages"));
       const chunkSize = 250 * 1024;
       const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
@@ -5367,8 +5457,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "file",
           modelId: isAdmin ? "" : activeModel.id,
-          modelName: isAdmin ? "" : getSelectedModels().map(m=>m.name).join(" + "),
-          modelIds: isAdmin ? [] : getSelectedModels().map(m=>m.id), models: isAdmin ? [] : getSelectedModels().map(m=>({id:m.id,name:m.name})),
+          modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: "Dosya Gönderimi",
           text: `Dosya: ${file.name}`,
           fileName: file.name || "dosya",
@@ -5392,8 +5482,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           fileBtn.textContent = `${Math.floor(((i + 1) / totalChunks) * 100)}%`;
         }
 
-        await updateDoc(messageRef, { fileStatus: "ready", updatedAt: serverTimestamp() });
-        if (!isAdmin) await recordUsage("file", activeModel);
+        await commitQuotaMessage(messageRef, { fileStatus: "ready", updatedAt: serverTimestamp() }, "file", activeModels, true);
         setTimeout(scrollToBottomFast, 50);
       } catch (err) {
         showAppNotice(err?.message || "Dosya gönderilemedi.");
@@ -5430,23 +5519,23 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const threadId = isAdmin ? selectedThread : currentUser;
       if (!threadId) return showAppNotice("Önce bir sohbet seç.");
       if (!isAdmin && !chatOpen) return showAppNotice("GloGeGo müsait değil.");
-      if (!checkUserQuotaOrBlock("message")) return;
+      if (!(await checkUserQuotaOrBlock("message"))) return;
       const normalizedText = String(text || "").trim();
       if (!normalizedText) return showAppNotice("Bir şey yaz.");
 
       const activeModel = getCurrentModelObject();
+      const activeModels = isAdmin ? [] : getSelectedModels();
       sendBtn.disabled = true;
       try {
-        const ref = await addDoc(collection(db, "messages"), {
+        const ref = await commitQuotaMessage(doc(collection(db, "messages")), {
           threadId, sender: currentUser, ...getMessageIdentityFields(), recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "mode_request", mode, text: normalizedText, cancelled: false,
-          modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : getSelectedModels().map(m=>m.name).join(" + "),
-          modelIds: isAdmin ? [] : getSelectedModels().map(m=>m.id), models: isAdmin ? [] : getSelectedModels().map(m=>({id:m.id,name:m.name})),
+          modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: getModeLabel(mode),
           createdAt: serverTimestamp(), createdAtClient: Date.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 6 * 60 * 60 * 1000))
-        });
-        if (!isAdmin) await recordUsage("message", activeModel);
+        }, "message", activeModels);
         pendingModeRequest = { id: ref.id, mode, text: normalizedText };
         if (modePill) { modePill.textContent = getModeStatus(mode); modePill.classList.remove("hidden"); }
         messageInput.value = "";
@@ -5461,10 +5550,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function sendVideo(file) {
       const threadId = isAdmin ? selectedThread : currentUser;
       if (!threadId || (!isAdmin && !chatOpen) || !file) return;
-      if (!checkUserQuotaOrBlock("video")) return;
+      if (!(await checkUserQuotaOrBlock("video"))) return;
       if (file.size > 50 * 1024 * 1024) return showAppNotice("Video 50 MB sınırını geçti.");
 
       const activeModel = getCurrentModelObject();
+      const activeModels = isAdmin ? [] : getSelectedModels();
       const messageRef = doc(collection(db, "messages"));
       const chunkSize = 260 * 1024;
       const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
@@ -5473,8 +5563,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       try {
         await setDoc(messageRef, {
           threadId, sender: currentUser, ...getMessageIdentityFields(), recipient: isAdmin ? threadId : ADMIN_USER,
-          kind: "video", modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : getSelectedModels().map(m=>m.name).join(" + "),
-          modelIds: isAdmin ? [] : getSelectedModels().map(m=>m.id), models: isAdmin ? [] : getSelectedModels().map(m=>({id:m.id,name:m.name})), actionKind: "Video Gönderimi", text: file.name || "video", videoName: file.name || "video.mp4",
+          kind: "video", modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})), actionKind: "Video Gönderimi", text: file.name || "video", videoName: file.name || "video.mp4",
           videoMime: file.type || "video/mp4", videoSize: file.size, videoChunkCount: totalChunks,
           videoStatus: "uploading", createdAt: serverTimestamp(), createdAtClient: Date.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + 6 * 60 * 60 * 1000))
@@ -5487,8 +5577,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           await setDoc(doc(chunksRef, String(i).padStart(5, "0")), { index: i, data: uint8ToBase64(slice) });
           videoBtn.textContent = `${Math.floor(((i + 1) / totalChunks) * 100)}%`;
         }
-        await updateDoc(messageRef, { videoStatus: "ready", updatedAt: serverTimestamp() });
-        if (!isAdmin) await recordUsage("video", activeModel);
+        await commitQuotaMessage(messageRef, { videoStatus: "ready", updatedAt: serverTimestamp() }, "video", activeModels, true);
         setTimeout(scrollToBottomFast, 50);
       } catch (err) {
         showAppNotice(err?.message || "Video yüklenemedi.");
@@ -5623,25 +5712,42 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     function listenGpStatus() {
       if (!currentUser) return;
+      const generation=quotaSession;
+      clearTimeout(quotaBalanceTimer);
+      if(!isAdmin&&!quotaData)quotaBalanceTimer=setTimeout(()=>{
+        if(generation===quotaSession&&!quotaData){quotaError="Kullanım kotası verisi alınamadı. Tekrar dene.";updateUserQuotaUI();}
+      },CLOCK_TIMEOUT_MS);
       const ref = doc(db, "gpBalances", gpDocId(currentUser));
       if (gpBalanceDoc?.unsubscribe) { try { gpBalanceDoc.unsubscribe(); } catch {} }
       gpBalanceDoc = {
         unsubscribe: managedSnapshot("core", ref, (snap) => {
+          if(generation!==quotaSession)return;
+          clearTimeout(quotaBalanceTimer);
           const data = snap.exists() ? (snap.data() || {}) : {};
           currentGp = normalizeGpNumber(data.gp, 0);
           currentUp = normalizeGpNumber(data.up, 0);
+          accountDisplayName = String(data.displayName || currentUser || "");
+          updateAccountNameUI();
           userQuotaUsed = data.quotaUsed !== undefined && Number.isFinite(Number(data.quotaUsed)) ? Number(data.quotaUsed) : 0;
-          userQuotaMax = data.quotaMax !== undefined && Number.isFinite(Number(data.quotaMax)) && Number(data.quotaMax) > 0 ? Number(data.quotaMax) : 100;
+          userQuotaMax = getQuotaCapacity();
           if (data.selectedModelId && !isAdmin && !localStorage.getItem(selectedModelStorageKey())) {
             selectedModelId = String(data.selectedModelId);
             try { localStorage.setItem(selectedModelStorageKey(), selectedModelId); } catch {}
           }
-          userQuotaResetText = String(data.quotaResetText || "");
+          if (!isAdmin) {
+            quotaData = data;
+            quotaCycleEnd = (data.quotaCycleStartedAt?.toMillis?.() || 0) + DAY_MS;
+            if (!data.quotaCycleStartedAt) quotaCycleEnd = 0;
+            if (!quotaRefreshTask) void ensureQuotaCycle();
+          }
           unlockedModels = Array.isArray(data.unlockedModels) ? data.unlockedModels : [];
           updateGpPill();
           updateComposerState();
           renderTradeRoom();
           renderModelPickerModal();
+        },err=>{
+          if(generation!==quotaSession||isAdmin)return;
+          clearTimeout(quotaBalanceTimer);quotaReady=false;quotaError=quotaErrorMessage(err);updateUserQuotaUI();
         })
       };
     }
@@ -6068,7 +6174,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function useInventoryItem(item) {
       if (!item) return;
-      if (!checkUserQuotaOrBlock()) return;
+      if (!(await checkUserQuotaOrBlock())) return;
       const modal = document.getElementById("itemUseModal");
       const titleEl = document.getElementById("itemUseTitle");
       const bodyEl = document.getElementById("itemUseBody");
@@ -6173,8 +6279,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       };
       if (!currentUser || isAdmin) return setTradeMsg("Takas daveti göndermek için normal kullanıcı hesabıyla giriş yap.");
 
-      const targetRaw = document.getElementById("tradeTargetUser")?.value.trim() || "";
-      const targetKey = normalizeKey(targetRaw);
+      let targetRaw = document.getElementById("tradeTargetUser")?.value.trim() || "";
+      let targetKey = normalizeKey(targetRaw);
       if (!targetRaw) return setTradeMsg("Takas göndereceğin kullanıcı adını yaz.");
       if (targetKey === normalizeKey(currentUser)) return setTradeMsg("Kendine takas daveti gönderemezsin.");
       if (targetRaw.length > 32) return setTradeMsg("Kullanıcı adı en fazla 32 karakter olabilir.");
@@ -6182,6 +6288,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const btn = document.getElementById("sendTradeBtn");
       if (btn) btn.disabled = true;
       try {
+        targetRaw = await resolveAccountName(targetRaw); targetKey = normalizeKey(targetRaw);
+        if (targetKey === normalizeKey(currentUser)) throw new Error("Kendine takas daveti gönderemezsin.");
         // Aynı iki kullanıcı arasında zaten açık davet/oda varsa çoğaltma.
         const duplicateQ = query(collection(db, "gpTrades"), where("fromKey", "==", normalizeKey(currentUser)), limit(100));
         const duplicateSnap = await getDocs(duplicateQ);
@@ -6854,7 +6962,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
               </div>
               <div class="gp-product-actions">
                 <button class="img-action-btn" type="button" data-gp-open="${escapeHtml(item.id)}">Göz At</button>
-                <button class="img-action-btn" type="button" data-gp-buy="${escapeHtml(item.id)}">${currency === "UP" ? "💎 UP ile Al" : "Satın Al"}</button>
+                <button class="img-action-btn" type="button" data-gp-buy="${escapeHtml(item.id)}" ${currentStock <= 0 ? "disabled" : ""}>${currency === "UP" ? "💎 UP ile Al" : "Satın Al"}</button>
               </div>
             </div>
           </article>
@@ -6921,7 +7029,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           <div class="gp-row">
             <div>
               <strong>${escapeHtml(data.username || data.usernameKey || 'Bilinmeyen')}</strong>
-              <div class="muted">Kota: ${formatQuotaDecimal(data.quotaUsed || 0)}% / ${formatQuotaDecimal(data.quotaMax || 100)}% ${data.quotaResetText ? `(${escapeHtml(data.quotaResetText)})` : ""}</div>
+              <div class="muted">Kota (son kayıt): ${formatQuotaDecimal(data.quotaUsed || 0)} / ${formatQuotaDecimal(data.quotaMax || 100)} puan ${data.quotaResetText ? `(${escapeHtml(data.quotaResetText)})` : ""}</div>
             </div>
             <div style="text-align:right">
               <strong>${escapeHtml(formatGp(data.gp || 0))}</strong>
@@ -6974,7 +7082,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         <span class="gp-badge">Stok: ${currentStock}</span>
         ${item.isInventoryItem || isBox ? `<span class="gp-badge discount">🎒 Envantere Eklenecek</span>` : ""}
       `;
-      if (gpModalBuyBtn) gpModalBuyBtn.textContent = `${formatPriceByCurrency(userFinalPrice, currency)} ile Satın Al`;
+      if (gpModalBuyBtn) { gpModalBuyBtn.textContent = `${formatPriceByCurrency(userFinalPrice, currency)} ile Satın Al`; gpModalBuyBtn.disabled = currentStock <= 0; }
       setGpModalMsg('');
       gpModal.classList.remove('hidden');
     }
@@ -7214,7 +7322,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function redeemPromoCodeGeneric(rawCode, msgCb) {
       if (!currentUser) return;
-      if (!checkUserQuotaOrBlock()) return;
+      if (!(await checkUserQuotaOrBlock())) return;
       const code = String(rawCode || '').trim();
       if (!code) return msgCb('Kod yaz.', false);
       let successMessage = "Kod kullanıldı!";
@@ -7404,7 +7512,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function buyGpProduct(item) {
       if (!currentUser || !item) return;
-      if (!checkUserQuotaOrBlock()) return;
+      if (!(await checkUserQuotaOrBlock())) return;
       const currency = String(item.currency || "GP").toUpperCase() === "UP" ? "UP" : "GP";
       const isBox = item.itemCategory === "box";
       const basePrice = normalizeGpNumber(item.priceGp, 0);
@@ -7599,6 +7707,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
                   <span class="model-tier-tag ${tierClass}">${tierLabel}</span>
                 </div>
                 <div class="muted">${escapeHtml(m.desc || "")}</div>
+                <div class="muted">Kota: ${formatQuotaDecimal(getModelQuota(m).message)} puan/mesaj · ${formatQuotaDecimal(getModelQuota(m).image)} görsel · ${formatQuotaDecimal(getModelQuota(m).video)} video · ${formatQuotaDecimal(getModelQuota(m).file)} dosya</div>
                 <span class="model-score-pill">⭐ ${Math.max(0, Math.min(100, Number(m.score) || 0))}/100</span>
               </div>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -7634,7 +7743,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function unlockModelWithGp(model) {
       if (model?.tier === "apex") return setModelPickerMsg("Bu model yalnızca aktif APEX üyeliğiyle kullanılır; GP ile açılamaz.");
       if (!currentUser || !model) return;
-      if (!checkUserQuotaOrBlock()) return;
+      if (!(await checkUserQuotaOrBlock())) return;
       if (model.disabled && !isUserAllowedForDisabledModel(model)) {
         return setModelPickerMsg("Bu model kullanım dışı ve sadece izinli kişilere açıktır.");
       }
@@ -7675,45 +7784,29 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
     }
 
+    async function readAdminQuotaTarget(user, includeBalance=false){
+      const {serverMs}=await getServerDayAndTime();
+      const tiers=QUOTA_TIERS.slice(1), docs=await Promise.all(tiers.map(t=>getDocFromServer(doc(db,`${t}Members`,plusDocId(user)))));
+      const members=Object.fromEntries(tiers.map((t,i)=>[t,docs[i].data()||null]));
+      const tier=quotaMembershipTier(members,serverMs), max=getQuotaCapacity(tier);
+      let data=null;if(includeBalance){const snap=await getDocFromServer(doc(db,"gpBalances",gpDocId(user)));data=snap.data()||{};}
+      return {tier,max,data,serverMs};
+    }
+    async function adminInspectUserQuota(){
+      if(!isAdmin)return;const user=await getAdminGiftTargetUser();if(!user)return;
+      try{const {tier,max,data,serverMs}=await readAdminQuotaTarget(user,true);const start=data.quotaCycleStartedAt?.toMillis?.()||0;const used=start&&serverMs>=start+DAY_MS?0:Math.max(0,Number(data.quotaUsed)||0);document.getElementById("adminQuotaUsedInput").value=formatQuotaDecimal(quotaPercent(used,max));document.getElementById("adminQuotaMaxInput").value=`${QUOTA_TIER_LABELS[tier]} · ${max} puan`;setAdminGiftMsg(`✅ ${user} · ${formatQuotaDecimal(used)} / ${max} puan · kalan %${formatQuotaDecimal(100-quotaPercent(used,max))}`,true);}catch(err){setAdminGiftMsg(err.message||"Kota okunamadı.");}
+    }
     async function adminSaveUserQuota(mode = "custom") {
-      if (!isAdmin) return;
-      const user = getAdminGiftTargetUser();
-      if (!user) return;
-      const usedInput = document.getElementById("adminQuotaUsedInput");
-      const maxInput = document.getElementById("adminQuotaMaxInput");
-      const resetInput = document.getElementById("adminQuotaResetInput");
-
-      let maxVal = parseFloat(String(maxInput?.value || "100").replace(",", "."));
-      if (!Number.isFinite(maxVal) || maxVal <= 0) maxVal = 100;
-      maxVal = Math.min(100, maxVal);
-      let usedVal = parseFloat(String(usedInput?.value || "0").replace(",", "."));
-      if (!Number.isFinite(usedVal) || usedVal < 0) usedVal = 0;
-      usedVal = Math.min(maxVal, usedVal);
-
-      if (mode === "full") usedVal = maxVal;
-      if (mode === "clear") usedVal = 0;
-
-      const resetStr = String(resetInput?.value || "").trim();
-      try {
-        const ref = doc(db, "gpBalances", gpDocId(user));
-        await setDoc(ref, {
-          username: user,
-          usernameKey: normalizeKey(user),
-          quotaUsed: Number(usedVal.toFixed(3)),
-          quotaMax: Number(maxVal.toFixed(3)),
-          quotaResetText: resetStr,
-          updatedAt: serverTimestamp(),
-          updatedAtClient: Date.now()
-        }, { merge: true });
-        setAdminGiftMsg(`✅ ${user} kotası güncellendi: ${formatQuotaDecimal(usedVal)} / ${formatQuotaDecimal(maxVal)}% ${resetStr ? `(Boşalma: ${resetStr})` : ""}`, true);
-      } catch (err) {
-        setAdminGiftMsg(err?.message || "Kota güncellenemedi.");
-      }
+      if(!isAdmin)return;const user=await getAdminGiftTargetUser();if(!user)return;
+      try{const {tier,max}=await readAdminQuotaTarget(user);const input=document.getElementById("adminQuotaUsedInput");const n=Number(String(input.value||"0").replace(",","."));const pct=mode==="full"?100:mode==="clear"?0:Math.min(100,Math.max(0,Number.isFinite(n)?n:0));const used=Math.round(max*pct/100*1000)/1000;
+        await setDoc(doc(db,"gpBalances",gpDocId(user)),{username:user,usernameKey:normalizeKey(user),quotaUsed:used,quotaMax:max,quotaResetText:"",quotaCycleStartedAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedAtClient:Date.now()},{merge:true});
+        input.value=formatQuotaDecimal(pct);document.getElementById("adminQuotaMaxInput").value=`${QUOTA_TIER_LABELS[tier]} · ${max} puan`;setAdminGiftMsg(`✅ ${user} · kullanılan %${formatQuotaDecimal(pct)} · ${used}/${max} puan · 24 saatlik yenileme başladı.`,true);
+      }catch(err){setAdminGiftMsg(err.message||"Kota güncellenemedi.");}
     }
 
     async function grantAdminUp() {
       if (!isAdmin) return;
-      const user = getAdminGiftTargetUser();
+      const user = await getAdminGiftTargetUser();
       const amount = normalizeGpNumber(document.getElementById("adminGiftUpAmount")?.value, 0);
       if (!user) return;
       if (amount <= 0) return setAdminGiftMsg("Verilecek UP miktarı en az 1 olmalı.");
@@ -7742,7 +7835,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function adminUnlockModelForUser() {
       if (!isAdmin) return;
-      const user = getAdminGiftTargetUser();
+      const user = await getAdminGiftTargetUser();
       const modelId = document.getElementById("adminUnlockModelSelect")?.value || "";
       if (!user) return;
       if (!modelId) return setAdminGiftMsg("Açılacak modeli seç.");
@@ -7837,7 +7930,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           m.disabled ? `🚫 KULLANIM DIŞI (İzinliler: ${allowedList.length ? escapeHtml(allowedList.join(", ")) : "Yok"})` : `🟢 Aktif`
         ].join(" · ");
         return `
-          <div class="gp-row" style="${m.disabled ? "border-color:rgba(248,113,113,.45); background:#1f131b;" : ""}">
+          <div class="gp-row" data-model-search="${escapeHtml([m.name,m.id,m.tier||"standard",m.tier==="standard"?"standart":""].join(" "))}" style="${m.disabled ? "border-color:rgba(248,113,113,.45); background:#1f131b;" : ""}">
             <div>
               <strong>${m.disabled ? "🚫" : "🤖"} ${escapeHtml(m.name)} ${isDef ? '<span class="muted">(Varsayılan)</span>' : ""}</strong>
               <div class="muted">${statusBadges}</div>
@@ -7851,6 +7944,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         `;
       }).join("");
 
+      filterCustomModels();
       box.querySelectorAll("[data-edit-model]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const found = allModels.find((x) => x.id === btn.dataset.editModel);
@@ -7965,7 +8059,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function sendGpGift() {
       if (!currentUser) return;
-      const targetUser = document.getElementById("giftUsername").value.trim();
+      let targetUser = document.getElementById("giftUsername").value.trim();
       const amount = parseInt(document.getElementById("giftAmount").value);
       const giftCurr = document.getElementById("giftCurrencySelect")?.value === "UP" ? "UP" : "GP";
       const fieldName = giftCurr === "UP" ? "up" : "gp";
@@ -7979,6 +8073,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const btn = document.getElementById("giftBtn");
       btn.disabled = true;
       try {
+        targetUser = await resolveAccountName(targetUser);
+        if (normalizeKey(targetUser) === normalizeKey(currentUser)) throw new Error('Kendine hediye gönderemezsin.');
         await runTransaction(db, async (tx) => {
           const senderRef = doc(db, 'gpBalances', gpDocId(currentUser));
           const recipientRef = doc(db, 'gpBalances', gpDocId(targetUser));
@@ -8080,7 +8176,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       loginScreen.style.display = "none";
       appScreen.style.display = "grid";
       sidebar.classList.toggle("hidden", !isAdmin);
+      accountDisplayName = ""; resetQuotaSession(); serverClockCache = null;
       userPill.textContent = isAdmin ? "Admin" : currentUser;
+      updateAccountNameUI();
       if (!isAdmin) restoreSelectedModelForUser();
       adminPlusSection.classList.toggle("hidden", !isAdmin);
       setGpAdminVisibility();
@@ -8127,7 +8225,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const password = passwordInput.value;
       if (!username || !password) return setLoginError("Kayıt için kullanıcı adı ve şifre gir.");
       if (username.length < 3 || username.length > 32) return setLoginError("Kullanıcı adı 3–32 karakter olmalı.");
-      if (/\s/.test(username)) return setLoginError("Kullanıcı adında boşluk kullanma.");
+      if (/[\x00-\x1f\x7f]/.test(username)) return setLoginError("Geçersiz karakter.");
       if (password.length < 6 || password.length > 128) return setLoginError("Şifre 6–128 karakter arasında olmalı.");
       if (normalizeKey(username) === normalizeKey(ADMIN_USER)) return setLoginError("Bu kullanıcı adı yöneticiye ayrılmıştır.");
 
@@ -8238,6 +8336,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     async function logout() {
+      resetQuotaSession();
+      quotaEditorOpen=false;quotaEditorDirty=false;quotaEditorSignature="";
+      for(const id of ["modelQuotaSearch","adminCustomModelSearch"]){const input=document.getElementById(id);if(input)input.value="";}
       await closeWorkshopGame();
       setWorkshopOpen(false);
       if (unsubscribeMessages) unsubscribeMessages();
@@ -8807,10 +8908,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!currentUser) return;
       const visible = document.visibilityState === "visible";
       if (!visible) {
+        clearTimeout(quotaTimer);
         if (gpPanelOpen) stopGpPanelListeners();
         if (plusPanelOpen && isAdmin) stopPlusAdminListeners();
         return;
       }
+      if (!isAdmin && quotaData) void ensureQuotaCycle(true);
+      else if(!isAdmin && quotaError)retryQuotaVerification();
       if (gpPanelOpen) startGpPanelListeners();
       if (plusPanelOpen && isAdmin) startPlusAdminListeners();
     }
@@ -8871,6 +8975,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const modeTitle = document.querySelector('#settingsModal .image-modal-title');
       if (modeTitle) modeTitle.textContent = isApexActive() ? "Ayarlar · APEX" : hasUltraAccess() ? "Ayarlar · ULTRA" : (isProActive(currentPro) ? "Ayarlar · PRO" : "Ayarlar");
       applyUltraTheme();
+      updateUserQuotaUI();
     }
 
     async function sendMessage() {
@@ -8881,7 +8986,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
       if (!threadId) return showAppNotice("Önce bir sohbet seç.");
       if (!isAdmin && !chatOpen) return showAppNotice("GloGeGo müsait değil.");
-      if (!checkUserQuotaOrBlock("message")) return;
+      if (!(await checkUserQuotaOrBlock("message"))) return;
       if (!text) return;
 
       if (!isAdmin) {
@@ -8908,24 +9013,24 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       sendBtn.textContent = "...";
 
       const activeModel = getCurrentModelObject();
+      const activeModels = isAdmin ? [] : getSelectedModels();
       try {
-        await addDoc(collection(db, "messages"), {
+        await commitQuotaMessage(doc(collection(db, "messages")), {
           threadId,
           sender: currentUser,
           ...getMessageIdentityFields(),
           recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "text",
           modelId: isAdmin ? "" : activeModel.id,
-          modelName: isAdmin ? "" : getSelectedModels().map(m=>m.name).join(" + "),
-          modelIds: isAdmin ? [] : getSelectedModels().map(m=>m.id), models: isAdmin ? [] : getSelectedModels().map(m=>({id:m.id,name:m.name})),
+          modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: text.startsWith("*") ? "Canlı Kod (*)" : "Mesaj",
           text,
           imageDataUrl: "",
           createdAt: serverTimestamp(),
           createdAtClient: Date.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + DAY_MS))
-        });
-        if (!isAdmin) await recordUsage("message", activeModel);
+        }, "message", activeModels);
         if(isAdmin && document.getElementById("clearStatusesOnSend").checked) await changeLiveStatus("clear",null,threadId);
         messageInput.value = "";
         charCount.textContent = "0";
@@ -8940,22 +9045,23 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function sendImage(file) {
       const threadId = isAdmin ? selectedThread : currentUser;
       if (!threadId || (!isAdmin && !chatOpen) || !file) return;
-      if (!checkUserQuotaOrBlock("image")) return;
+      if (!(await checkUserQuotaOrBlock("image"))) return;
       if (!file.type.startsWith("image/")) return showAppNotice("Sadece resim yükleyebilirsin.");
 
       const activeModel = getCurrentModelObject();
+      const activeModels = isAdmin ? [] : getSelectedModels();
       imageBtn.disabled = true;
       imageBtn.textContent = "...";
       try {
         const compressed = await compressImageToDataUrl(file);
-        await addDoc(collection(db, "messages"), {
+        await commitQuotaMessage(doc(collection(db, "messages")), {
           threadId,
           sender: currentUser,
           ...getMessageIdentityFields(),
           recipient: isAdmin ? threadId : ADMIN_USER,
           modelId: isAdmin ? "" : activeModel.id,
-          modelName: isAdmin ? "" : getSelectedModels().map(m=>m.name).join(" + "),
-          modelIds: isAdmin ? [] : getSelectedModels().map(m=>m.id), models: isAdmin ? [] : getSelectedModels().map(m=>({id:m.id,name:m.name})),
+          modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: "Resim Gönderimi",
           text: "",
           imageDataUrl: compressed.dataUrl,
@@ -8964,8 +9070,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           createdAt: serverTimestamp(),
           createdAtClient: Date.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + IMAGE_EXPIRE_MS))
-        });
-        if (!isAdmin) await recordUsage("image", activeModel);
+        }, "image", activeModels);
         setTimeout(scrollToBottomFast, 50);
       } catch (err) {
         showAppNotice(err?.message || "Fotoğraf yüklenemedi.");
@@ -9211,6 +9316,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!currentUser || isAdmin) return;
       unsubscribePlusSelf = managedSnapshot("core", doc(db, "plusMembers", plusDocId(currentUser)), (snap) => {
         currentPlus = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+        updateComposerState();
         updatePlusStatusText();
         updatePlusPill();
         updateGpBonusText();
@@ -9223,6 +9329,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!currentUser || isAdmin) return;
       unsubscribeProSelf = managedSnapshot("core", doc(db, "proMembers", plusDocId(currentUser)), (snap) => {
         currentPro = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+        updateComposerState();
         updatePlusStatusText();
         updatePlusPill();
         updateGpBonusText();
@@ -9235,6 +9342,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!currentUser || isAdmin) return;
       unsubscribeUltraSelf = managedSnapshot("core", doc(db, "ultraMembers", plusDocId(currentUser)), (snap) => {
         currentUltra = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+        updateComposerState();
         checkAndResetRights();
         updatePlusStatusText();
         updatePlusPill();
@@ -9251,8 +9359,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         liveStatuses = d.liveStatuses || {}; renderLiveStatuses();
         chatOpen = d.open !== false;
         customModelsCatalog = Array.isArray(d.customModels) ? d.customModels : [];
-        quotaRates = normalizeQuotaRates(d.quotaRates || DEFAULT_QUOTA_RATES);
-        if (isAdmin) setQuotaRateInputs(quotaRates);
+        quotaCapacities=normalizeQuotaCapacities(d.quotaCapacities,d.quotaCapacityVersion);
+        modelQuotaOverrides=normalizeModelQuotaOverrides(d.modelQuotaOverrides);
+        if (isAdmin) setQuotaRateInputs();
         updateComposerState();
         renderAdminCustomModelsList();
         renderModelPickerModal();
@@ -9534,20 +9643,17 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             const targetName = parts.slice(1).join(" ");
             const product = gpProducts.find(p => p.title.toLowerCase().includes(targetName.toLowerCase()));
             if (!product) return logTerm(`Ürün bulunamadı: ${targetName}`);
-            logTerm(`${product.title} için stok düşürme başladı...`);
-            let dropped = 0;
-            let currentStock = product.stock !== undefined ? product.stock : 5;
-            const interval = setInterval(async () => {
-              if (dropped >= amountToDrop || currentStock <= 0) {
-                clearInterval(interval);
-                logTerm(`Tamamlandı. Kalan Stok: ${currentStock}`);
-                return;
-              }
-              currentStock--;
-              dropped++;
-              await setDoc(doc(db, 'gpProducts', product.id), { stock: currentStock }, { merge: true });
-              logTerm(`Stok güncellendi: ${currentStock}`);
-            }, speed > 0 ? speed : 1000);
+            if (!isAdmin || !Number.isSafeInteger(amountToDrop) || amountToDrop <= 0) return logTerm("Geçersiz işlem.");
+            try {
+              const ref = doc(db, 'gpProducts', product.id);
+              const left = await runTransaction(db, async tx => {
+                const snap = await tx.get(ref);
+                if (!snap.exists()) throw new Error("Ürün bulunamadı.");
+                const remaining = Math.max(0, normalizeGpNumber(snap.data().stock, 5) - amountToDrop);
+                tx.update(ref, {stock: remaining}); return remaining;
+              });
+              logTerm(`Tamamlandı (tek yazma). Kalan stok: ${left}`);
+            } catch (err) { logTerm(err.message || "Stok güncellenemedi."); }
           } else {
             logTerm("Bilinmeyen komut.");
           }
@@ -9614,10 +9720,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
     });
 
+    document.getElementById("modelQuotaSearch")?.addEventListener("input",filterQuotaModels);
+    document.getElementById("adminCustomModelSearch")?.addEventListener("input",filterCustomModels);
+    document.getElementById("modelQuotaEditAllBtn")?.addEventListener("click",()=>{if(!isAdmin||quotaEditorSaving)return;quotaEditorOpen=!quotaEditorOpen;updateQuotaEditorControls();});
+    document.getElementById("modelQuotaAutoAllBtn")?.addEventListener("click",()=>{if(!isAdmin||!quotaEditorOpen||quotaEditorSaving)return;document.querySelectorAll("[data-model-quota-row]").forEach(resetQuotaModelRow);markQuotaDraft();});
+    document.getElementById("modelQuotaDiscardBtn")?.addEventListener("click",()=>{if(!isAdmin||quotaEditorSaving)return;quotaEditorDirty=false;setQuotaRateInputs(true);document.getElementById("quotaRatesMsg").textContent="Değişiklikler iptal edildi.";});
     document.getElementById("saveQuotaRatesBtn")?.addEventListener("click", () => void saveQuotaRates(false));
     document.getElementById("resetQuotaRatesBtn")?.addEventListener("click", () => void saveQuotaRates(true));
     document.getElementById("refreshUsageReportBtn")?.addEventListener("click", () => void loadUsageReport());
     document.getElementById("adminQuotaSaveBtn")?.addEventListener("click", () => void adminSaveUserQuota("custom"));
+    document.getElementById("adminQuotaInspectBtn")?.addEventListener("click",()=>void adminInspectUserQuota());
     document.getElementById("adminQuotaFullBtn")?.addEventListener("click", () => void adminSaveUserQuota("full"));
     document.getElementById("adminQuotaClearBtn")?.addEventListener("click", () => void adminSaveUserQuota("clear"));
     document.getElementById("adminGiftUpBtn")?.addEventListener("click", () => void grantAdminUp());
@@ -9663,7 +9775,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function listenApexStatus(){
       unsubscribeApexSelf?.(); if(!currentUser||isAdmin)return;
       unsubscribeApexSelf=managedSnapshot('core',doc(db,'apexMembers',plusDocId(currentUser)),snap=>{
-        currentApex=snap.exists()?snap.data():null; checkAndResetRights(); updateGpBonusText(); updatePlusPill(); updatePlusStatusText(); updateSettingsUI(); updateActiveModelUI(); renderModelPickerModal();
+        currentApex=snap.exists()?snap.data():null; updateComposerState(); checkAndResetRights(); updateGpBonusText(); updatePlusPill(); updatePlusStatusText(); updateSettingsUI(); updateActiveModelUI(); renderModelPickerModal();
       });
     }
     function getSelectedModels(){
@@ -9905,6 +10017,161 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         box.innerHTML='<strong>APEX üyeleri</strong>'+members.docs.map(d=>{const m=d.data();return `<div class="plus-row"><span>${escapeHtml(m.username||d.id)}</span><small>${escapeHtml(formatDaysLeft((m.apexUntil?.toMillis?.()||0)-Date.now()))}</small></div>`;}).join('')+'<strong>APEX kodları</strong>'+codes.docs.map(d=>{const c=d.data();return `<div class="plus-row"><span>${escapeHtml(c.code||d.id)}</span><small>${Number(c.daysGranted)||0} gün · ${Number(c.usedCount)||0}/${Number(c.maxUses)||1}</small></div>`;}).join('');apexAdminCacheAt=Date.now();
       }catch(e){box.textContent=e.message;}
     }
+    // Hesap adı sabit veri kimliğinden ayrılır. Eski kimlik, tüm geçmiş ve varlıkların anahtarıdır.
+    function updateAccountNameUI() {
+      document.getElementById("renameAccountBox")?.classList.toggle("hidden", !currentUser || isAdmin);
+      if (currentUser) userPill.textContent = isAdmin ? "Admin" : (accountDisplayName || currentUser);
+      const label = document.getElementById("renameAccountCurrent");
+      if (label) label.textContent = `Mevcut isim: ${accountDisplayName || currentUser || ""} · Bakiye: ${currentGp} GP`;
+    }
+    function validNewAccountName(name) {
+      return name.length >= 3 && name.length <= 32 && !/[\x00-\x1f\x7f]/.test(name) && normalizeKey(name) !== normalizeKey(ADMIN_USER);
+    }
+    async function resolveAccountName(name) {
+      const snap = await getDoc(doc(db, PASSWORD_CREDENTIALS_COLLECTION, await getAccountDocumentId(name)));
+      if (!snap.exists()) return name; // eski hesap desteği
+      const data = snap.data();
+      if (data.aliasFor) {
+        const root = await getDoc(doc(db, PASSWORD_CREDENTIALS_COLLECTION, data.aliasFor));
+        if (!root.exists()) throw new Error("Hesap bulunamadı.");
+        return root.data().username || name;
+      }
+      return data.username || name;
+    }
+    async function renameAccount() {
+      if (!currentUser || isAdmin) return;
+      const input = document.getElementById("renameAccountInput"), btn = document.getElementById("renameAccountBtn"), msg = document.getElementById("renameAccountMsg");
+      const name = input.value.trim(), user = currentUser;
+      if (!validNewAccountName(name)) { msg.textContent = "3–32 karakterlik geçerli bir isim gir."; return; }
+      if (normalizeKey(name) === normalizeKey(accountDisplayName || user)) { msg.textContent = "Zaten bu ismi kullanıyorsun."; return; }
+      if (!askAppConfirm(`Yeni isim: ${name}. 1.000 GP harcansın mı?`)) return;
+      btn.disabled = true;
+      try {
+        const rootId = await getAccountDocumentId(user), nextId = await getAccountDocumentId(name);
+        const rootRef = doc(db, PASSWORD_CREDENTIALS_COLLECTION, rootId), nextRef = doc(db, PASSWORD_CREDENTIALS_COLLECTION, nextId);
+        const balRef = doc(db, "gpBalances", gpDocId(user));
+        const legacy = ["gpBalances","plusMembers","proMembers","ultraMembers","apexMembers"].map(c => doc(db,c,safeDocId(name)));
+        await runTransaction(db, async tx => {
+          const root = await tx.get(rootRef), bal = await tx.get(balRef);
+          const next = nextId === rootId ? root : await tx.get(nextRef);
+          if (!root.exists() || root.data().aliasFor || !root.data().passwordHash) throw new Error("Hesap kaydı doğrulanamadı.");
+          if (next.exists() && nextId !== rootId && next.data().aliasFor !== rootId) throw new Error("Bu isim kullanımda.");
+          if (!next.exists()) { const checks = await Promise.all(legacy.map(r=>tx.get(r))); if (checks.some(d=>d.exists())) throw new Error("Bu isim eski bir hesaba ait."); }
+          const data = bal.data() || {}, gp = normalizeGpNumber(data.gp,0);
+          if (gp < 1000) throw new Error("En az 1.000 GP gerekli.");
+          tx.set(rootRef,{activeLoginKey:normalizeKey(name),displayName:name,updatedAt:serverTimestamp()},{merge:true});
+          if (nextId !== rootId && !next.exists()) tx.set(nextRef,{aliasFor:rootId,username:name,usernameKey:normalizeKey(name),createdAt:serverTimestamp()});
+          tx.set(balRef,{gp:gp-1000,displayName:name,updatedAt:serverTimestamp()},{merge:true});
+        });
+        accountDisplayName=name; updateAccountNameUI(); input.value=""; msg.textContent="İsim değiştirildi. Yeni giriş adın: " + name;
+      } catch(err) { msg.textContent=err.message || "İsim değiştirilemedi."; }
+      finally { btn.disabled=false; }
+    }
+    // One quota clock per account. No polling or extra listeners; refresh only at expiry or login/return.
+    function estimatedServerMs() {
+      return serverClockCache?.user===currentUser && serverClockCache.generation===quotaSession ? serverClockCache.serverMs + Math.max(0,performance.now()-serverClockCache.perfAt) : NaN;
+    }
+    function showQuotaCycleTime() {
+      userQuotaResetText = quotaCycleEnd ? new Date(quotaCycleEnd).toLocaleString("tr-TR", {timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) + " (TSİ)" : "";
+    }
+    function scheduleQuotaCycle() {
+      clearTimeout(quotaTimer);
+      if (!currentUser || isAdmin || document.hidden || !quotaCycleEnd || !quotaReady) return;
+      const remaining = quotaCycleEnd - estimatedServerMs();
+      if (!Number.isFinite(remaining)) return;
+      quotaTimer = setTimeout(() => void ensureQuotaCycle(true), Math.max(50,remaining + 100));
+    }
+    async function ensureQuotaCycle(forceClock = false) {
+      if (!currentUser || isAdmin || !quotaData || document.hidden) return false;
+      if (quotaRefreshTask) return quotaRefreshTask;
+      const estimate = estimatedServerMs();
+      if (!forceClock && quotaCycleEnd && Number.isFinite(estimate) && estimate < quotaCycleEnd) {
+        quotaReady = true; quotaError=""; showQuotaCycleTime(); scheduleQuotaCycle(); updateUserQuotaUI(); return true;
+      }
+      const generation = quotaSession, user = currentUser;
+      quotaReady = false; quotaError=""; userQuotaResetText="";
+      clearTimeout(quotaTimer); updateUserQuotaUI();
+      const task = (async () => {
+        try {
+          const {serverMs} = await getServerDayAndTime();
+          if (generation !== quotaSession || currentUser !== user) return false;
+          const existingStart = quotaData.quotaCycleStartedAt?.toMillis?.() || 0;
+          if (!existingStart || serverMs >= existingStart + DAY_MS) {
+            const ref = doc(db,"gpBalances",gpDocId(user));
+            const result = await withFirestoreDeadline(runTransaction(db, async tx => {
+              if(generation!==quotaSession||currentUser!==user)throw new Error("Oturum değişti.");
+              const snap = await tx.get(ref), data = snap.data() || {};
+              const start = data.quotaCycleStartedAt?.toMillis?.() || 0;
+              const expired = start > 0 && serverMs >= start + DAY_MS;
+              // First migration preserves usage; expired cycles reset once, even across multiple devices.
+              const nextStart = !start || expired ? serverMs : start;
+              const used = expired ? 0 : Math.max(0, Number(data.quotaUsed) || 0);
+              if (!start || expired) {
+                tx.set(ref,{username:user,usernameKey:normalizeKey(user),quotaUsed:used,quotaMax:getQuotaCapacity(),quotaCycleStartedAt:Timestamp.fromMillis(nextStart),quotaResetText:"",updatedAt:serverTimestamp()},{merge:true});
+              }
+              return {start:nextStart,used};
+            }),"Kota yenileme",20000);
+            if (generation !== quotaSession || currentUser !== user) return false;
+            quotaData = {...quotaData,quotaUsed:result.used,quotaMax:getQuotaCapacity(),quotaCycleStartedAt:Timestamp.fromMillis(result.start)};
+            quotaCycleEnd = result.start + DAY_MS;
+            userQuotaUsed = result.used;
+          } else {
+            quotaCycleEnd = existingStart + DAY_MS;
+          }
+          userQuotaMax = getQuotaCapacity(); quotaReady = true; quotaError=""; showQuotaCycleTime(); scheduleQuotaCycle(); updateUserQuotaUI(); return true;
+        } catch (err) {
+          if (generation === quotaSession) { quotaReady=false; quotaError=quotaErrorMessage(err); userQuotaResetText=""; }
+          console.warn("Kullanım kotası yenilenemedi",err); return false;
+        } finally {
+          if (generation === quotaSession) { quotaRefreshTask=null; updateComposerState(); }
+        }
+      })();
+      quotaRefreshTask = task;
+      return task;
+    }
+    function resetQuotaSession() {
+      quotaSession++; clearTimeout(quotaTimer); clearTimeout(quotaBalanceTimer); quotaTimer=null; quotaBalanceTimer=null; quotaReady=false; quotaData=null; quotaCycleEnd=0; quotaRefreshTask=null; quotaError=""; serverClockCache=null; serverClockInFlight=null; userQuotaUsed=0; userQuotaMax=100; userQuotaResetText="";
+    }
+    function retryQuotaVerification() {
+      if(!currentUser||isAdmin||document.hidden||quotaRefreshTask)return;
+      quotaError="";updateUserQuotaUI();
+      if(!quotaData){listenGpStatus();return;}
+      void ensureQuotaCycle(true);
+    }
+    document.getElementById("quotaRetryBtn")?.addEventListener("click",retryQuotaVerification);
+    window.addEventListener("online",()=>{if(quotaError)retryQuotaVerification();});
+    async function createOpAccount() {
+      if(!isAdmin || !currentUser) return;
+      const nameEl=document.getElementById("opAccountName"), passEl=document.getElementById("opAccountPass"), btn=document.getElementById("opAccountBtn"), msg=document.getElementById("opAccountMsg");
+      const username=nameEl.value.trim(), password=passEl.value;
+      if(!validNewAccountName(username) || password.length<6 || password.length>128) {msg.textContent="Geçerli isim ve 6–128 karakter şifre gir.";return;}
+      if(!askAppConfirm(`${username} için OP hesap oluşturulsun mu?`)) return;
+      btn.disabled=true; msg.textContent="Hesap hazırlanıyor…";
+      try {
+        const accountId=await getAccountDocumentId(username), ref=doc(db,PASSWORD_CREDENTIALS_COLLECTION,accountId);
+        const salt=createPasswordSalt(), hash=await derivePasswordHash(password,salt,PASSWORD_HASH_ITERATIONS);
+        const {serverMs}=await getServerDayAndTime();
+        const catalog=await getDocs(collection(db,"gpProducts"));
+        if(catalog.size>400) throw new Error("400'den fazla ürün var; tek atomik işlem sınırı nedeniyle hesap oluşturulmadı.");
+        const tiers=["plus","pro","ultra","apex"], balanceRef=doc(db,"gpBalances",gpDocId(username));
+        const tierRefs=tiers.map(t=>doc(db,`${t}Members`,plusDocId(username)));
+        const until=Timestamp.fromMillis(serverMs+365*DAY_MS);
+        await runTransaction(db,async tx=>{
+          const checks=await Promise.all([ref,balanceRef,...tierRefs].map(r=>tx.get(r)));
+          if(checks.some(d=>d.exists())) throw new Error("Bu isim kayıtlı veya eski hesap verileri var.");
+          tx.set(ref,{username,usernameKey:normalizeKey(username),passwordHash:hash,passwordSalt:salt,passwordIterations:PASSWORD_HASH_ITERATIONS,credentialVersion:1,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),opAccount:true});
+          tx.set(balanceRef,{username,usernameKey:normalizeKey(username),gp:1000000,up:1000000,opAccount:true,quotaUsed:0,quotaMax:getQuotaCapacity("apex"),quotaCycleStartedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+          tiers.forEach((tier,i)=>tx.set(tierRefs[i],{username,usernameKey:normalizeKey(username),[`${tier}Until`]:until,isActive:true,updatedAt:serverTimestamp()}));
+          catalog.docs.forEach(d=>{
+            const p=d.data(), base=normalizeGpNumber(p.priceGp,0), box=p.itemCategory==="box";
+            tx.set(doc(collection(db,"gpInventory")),{owner:username,ownerKey:normalizeKey(username),productId:d.id,title:p.title||"Eşya",itemCategory:box?"box":"product",currency:String(p.currency||"GP").toUpperCase()==="UP"?"UP":"GP",priceGp:p.discounted?Math.max(0,normalizeGpNumber(p.discountPriceGp,base)):base,basePriceGp:base,boxRewards:p.boxRewards||"",imageDataUrl:p.imageDataUrl||"",consumeOnUse:p.consumeOnUse!==false,actionType:box?"box":(p.actionType||"text"),actionValue:p.actionValue||"Ürün başarıyla kullanıldı!",rewardFileDataUrl:p.rewardFileDataUrl||"",rewardFileName:p.rewardFileName||"",adminGranted:true,adminGrantedBy:currentUser,acquiredAt:serverTimestamp(),acquiredAtClient:serverMs});
+          });
+        });
+        nameEl.value="";passEl.value="";msg.textContent=`OP hesap oluşturuldu · ${catalog.size} ürün · 365 gün Tickets.`;
+      }catch(err){msg.textContent=err.message||"OP hesap oluşturulamadı.";}finally{btn.disabled=false;}
+    }
+    document.getElementById("renameAccountBtn").addEventListener("click",()=>void renameAccount());
+    document.getElementById("opAccountBtn").addEventListener("click",()=>void createOpAccount());
     initApexUI();
 
     loadVoiceSetting();
