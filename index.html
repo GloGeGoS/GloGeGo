@@ -2194,6 +2194,22 @@ GloGeGo APEX integration / deployment notes:
               </div>
 
               <div id="adminPlusSection" class="plus-admin hidden">
+                <form id="adminTicketDeleteForm" class="plus-admin-create">
+                  <div class="plus-box-title">Kullanıcı Ticket’ını Sil</div>
+                  <div class="plus-admin-note">Seçilen Ticket kalıcı olarak silinir ve kalan süre iptal edilir.</div>
+                  <div class="plus-admin-create-grid">
+                    <input id="adminTicketDeleteUser" class="plus-input" maxlength="80" placeholder="Kullanıcı adı" aria-label="Kullanıcı adı" autocomplete="off" required />
+                    <select id="adminTicketDeleteTier" class="plus-input" aria-label="Silinecek Ticket türü" required>
+                      <option value="">Ticket türü seç</option>
+                      <option value="plus">Plus</option>
+                      <option value="pro">PRO</option>
+                      <option value="ultra">ULTRA</option>
+                      <option value="apex">APEX</option>
+                    </select>
+                    <button id="adminTicketDeleteBtn" class="btn danger" type="submit">Ticket’ı Kalıcı Sil</button>
+                  </div>
+                  <div id="adminTicketDeleteMsg" class="msg" role="status"></div>
+                </form>
                 <div class="plus-admin-title">Admin Plus & PRO Yönetimi</div>
                 <div class="plus-admin-create">
                   <div class="plus-box-title">Plus Kodu Ekle</div>
@@ -3080,6 +3096,7 @@ GloGeGo APEX integration / deployment notes:
       getDocs,
       getDoc,
       getDocFromServer,
+      snapshotEqual,
       setDoc,
       updateDoc,
       runTransaction,
@@ -3633,7 +3650,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const price = Math.max(0, normalizeGpNumber(item.priceGp, 0));
         const title = escapeHtml(item.title || "Adsız Oyun");
         const desc = escapeHtml(item.description || "Açıklama yok.");
-        const owner = escapeHtml(item.owner || (purchased ? item.seller : "Bilinmeyen" ) || "Bilinmeyen");
+        const owner = accountNameHtml(purchased ? item.seller : item.owner, (purchased ? item.seller : item.owner) || "Bilinmeyen");
         if (purchased) {
           return `<article class="workshop-card"><div class="workshop-card-title">📥 ${title}</div><div class="workshop-card-desc">Satıcı: ${owner}</div><div class="workshop-card-meta"><span class="workshop-chip">Satın alındı</span><span>${new Date(Number(item.createdAtClient || Date.now())).toLocaleDateString("tr-TR")}</span></div><div class="workshop-card-actions"><button class="btn" type="button" data-workshop-download="${escapeHtml(item.id)}">⬇ HTML indir</button></div></article>`;
         }
@@ -4570,7 +4587,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const topModel = topModelEntry ? (r[`usageModelName__${topModelEntry[0].slice("usageModel__".length)}`] || topModelEntry[0].slice("usageModel__".length)) : "—";
           const messageCount = Number(r.usageTotal_message || 0);
           const detail = `📩 ${messageCount} mesaj · 🖼 ${Number(r.usageTotal_image || 0)} · 🎥 ${Number(r.usageTotal_video || 0)} · 📎 ${Number(r.usageTotal_file || 0)}`;
-          return `<div class="admin-report-row"><strong>${escapeHtml(username)}<small style="display:block;color:#94a3b8;font-weight:500;">${detail}</small><small style="display:block;color:#64748b;font-weight:500;">En çok: ${escapeHtml(topModel)}</small></strong><span>${total} işlem</span><span>${daily} bugün</span><span>${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)} puan<small style="display:block">Son kayıtlı kapasite</small></span></div>`;
+          return `<div class="admin-report-row"><strong>${accountNameHtml(username, String(r.displayName || username), r.id)}<small style="display:block;color:#94a3b8;font-weight:500;">${detail}</small><small style="display:block;color:#64748b;font-weight:500;">En çok: ${escapeHtml(topModel)}</small></strong><span>${total} işlem</span><span>${daily} bugün</span><span>${formatQuotaDecimal(used)} / ${formatQuotaDecimal(max)} puan<small style="display:block">Son kayıtlı kapasite</small></span></div>`;
         }).join("") : `<div class="muted">Kullanım verisi bulunamadı.</div>`;
         if (msg) msg.textContent = `✅ ${rows.length} hesap incelendi · Bugün: ${new Date().toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}`;
       } catch (err) { if (msg) msg.textContent = err?.message || "İstatistikler okunamadı. Firestore kurallarını kontrol et."; }
@@ -4866,7 +4883,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         return `
           <div class="thread ${selectedThread === thread ? "active" : ""}" data-thread="${escapeHtml(thread)}">
             <div class="name" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span>${escapeHtml(data.senderDisplayName || thread)}</span>
+              <span>${accountNameHtml(thread, data.senderDisplayName || thread)}</span>
               ${modelInfo ? `<span class="msg-model-badge">${escapeHtml(modelInfo)}</span>` : ""}
             </div>
             <div class="last">
@@ -5230,7 +5247,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         : "";
       const senderName = String((docData.sender === currentUser && !isAdmin ? accountDisplayName : docData.senderDisplayName) || docData.sender || "Kullanıcı");
       const senderAvatar = docData.sender === ADMIN_USER ? "🛠️" : "";
-      const metaLeftHtml = `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${senderAvatar ? `<span aria-hidden="true">${escapeHtml(senderAvatar)}</span>` : ""}<strong>${escapeHtml(senderName)}</strong>${modelBadgeHtml}</span>`;
+      const metaLeftHtml = `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${senderAvatar ? `<span aria-hidden="true">${escapeHtml(senderAvatar)}</span>` : ""}<strong>${accountNameHtml(docData.sender, senderName)}</strong>${modelBadgeHtml}</span>`;
 
       if (kind === "mode_request") {
         return `
@@ -5894,7 +5911,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
                 <span class="gp-price" style="${listCurr === "UP" ? "color:#fde047;" : ""}">${formatPriceByCurrency(price, listCurr)}</span>
                 <span class="gp-badge ${listCurr === "UP" ? "up-badge" : "val"}">${listCurr === "UP" ? "💎 UP İlanı" : "Oyuncu ilanı"}</span>
               </div>
-              <div class="muted">Satıcı: <strong>${escapeHtml(listing.seller || "Bilinmeyen")}</strong></div>
+              <div class="muted">Satıcı: <strong>${accountNameHtml(listing.seller, listing.seller || "Bilinmeyen")}</strong></div>
               <div class="muted">${mine ? "Bu ilan senin." : "Satın alırsan eşya envanterine aktarılır."}</div>
               <div class="gp-market-card-actions">
                 ${mine
@@ -6365,7 +6382,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const mine = normalizeKey(item.senderKey || item.sender) === normalizeKey(currentUser);
         const time = item.createdAtClient ? new Date(item.createdAtClient).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
         return `<article class="trade-chat-message ${mine ? "mine" : ""}">
-          <div class="trade-chat-meta"><strong>${escapeHtml(item.sender || "Oyuncu")}</strong><span>${escapeHtml(time)}</span></div>
+          <div class="trade-chat-meta"><strong>${accountNameHtml(item.sender, item.sender || "Oyuncu")}</strong><span>${escapeHtml(time)}</span></div>
           <div class="trade-chat-text">${escapeHtml(item.text || "")}</div>
         </article>`;
       }).join("");
@@ -6556,8 +6573,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const myOffer = getTradeOffer(trade, myKey);
       const otherOffer = getTradeOffer(trade, otherKey);
 
-      document.getElementById("tradeRoomMyName").textContent = currentUser;
-      document.getElementById("tradeRoomOtherName").textContent = otherUser || "Rakip";
+      document.getElementById("tradeRoomMyName").innerHTML = accountNameHtml(currentUser);
+      document.getElementById("tradeRoomOtherName").innerHTML = accountNameHtml(otherUser, otherUser || "Rakip");
       document.getElementById("tradeRoomMyBalance").textContent = `Bakiye: ${formatGp(currentGp)} · 💎 ${formatUp(currentUp)}`;
       document.getElementById("tradeRoomOtherGp").textContent = `Vereceği: ${formatGp(otherOffer.gp)} · 💎 ${formatUp(otherOffer.up)}`;
       document.getElementById("tradeRoomOtherSummary").textContent = `Teklif toplamı: ${formatGp(otherOffer.gp)} + 💎 ${formatUp(otherOffer.up)} + ${otherOffer.items.length} ürün`;
@@ -6617,7 +6634,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const confirmBtn = document.getElementById("tradeRoomConfirmBtn");
       confirmBtn.disabled = myOffer.confirmed;
       confirmBtn.textContent = myOffer.confirmed ? "✅ Onaylandı — Rakip Bekleniyor" : "✅ Teklifimi Onayla";
-      document.getElementById("tradeRoomSubtitle").textContent = `Sen: ${currentUser} · Rakip: ${otherUser || "Oyuncu"} · İki taraf da onay verince tamamlanır.`;
+      document.getElementById("tradeRoomSubtitle").innerHTML = `Sen: ${accountNameHtml(currentUser)} · Rakip: ${accountNameHtml(otherUser, otherUser || "Oyuncu")} · İki taraf da onay verince tamamlanır.`;
 
       myItemsEl.querySelectorAll("[data-trade-room-item]").forEach((checkbox) => {
         checkbox.addEventListener("change", () => {
@@ -6887,7 +6904,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         return `
           <div class="gp-row" style="border-color:${isNegotiating ? 'rgba(74,222,128,.45)' : (isIncoming ? 'rgba(74,222,128,.25)' : 'rgba(110,168,254,.2)')};">
             <div>
-              <strong>${isNegotiating ? "🟢 Canlı Takas Odası" : (isIncoming ? "📥 Takas Daveti" : "📤 Gönderilen Davet")}: ${escapeHtml(who || "Kullanıcı")}</strong>
+              <strong>${isNegotiating ? "🟢 Canlı Takas Odası" : (isIncoming ? "📥 Takas Daveti" : "📤 Gönderilen Davet")}: ${accountNameHtml(who)}</strong>
               <div class="muted" style="margin-top:4px;">${isNegotiating ? "Ürünleri ve GP miktarlarını canlı düzenleyin." : `Gönderilme zamanı: ${created}`}</div>
             </div>
             <div class="gp-toolbar">
@@ -7028,7 +7045,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         .map((data) => `
           <div class="gp-row">
             <div>
-              <strong>${escapeHtml(data.username || data.usernameKey || 'Bilinmeyen')}</strong>
+              <strong>${accountNameHtml(data.username, data.username || data.usernameKey || 'Bilinmeyen', data.id)}</strong>
               <div class="muted">Kota (son kayıt): ${formatQuotaDecimal(data.quotaUsed || 0)} / ${formatQuotaDecimal(data.quotaMax || 100)} puan ${data.quotaResetText ? `(${escapeHtml(data.quotaResetText)})` : ""}</div>
             </div>
             <div style="text-align:right">
@@ -8125,7 +8142,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const banner = document.getElementById("giftNotificationBanner");
       if (!banner) return;
       const curr = String(currency || "GP").toUpperCase() === "UP" ? "UP" : "GP";
-      banner.textContent = `🎁 ${from} size ${amount} ${curr} gönderdi!`;
+      banner.innerHTML = `🎁 ${accountNameHtml(from)} size ${escapeHtml(amount)} ${curr} gönderdi!`;
       banner.style.display = "block";
       setTimeout(() => { banner.style.display = "none"; }, 10000);
     }
@@ -8163,7 +8180,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const time = new Date(item.createdAtClient).toLocaleTimeString("tr-TR", { hour: '2-digit', minute: '2-digit' });
           return `
             <div class="bubble ${mine ? 'me' : ''} ${item.senderTier==='apex'?'apex-frame':''}" style="max-width: 85%; align-self: ${mine ? 'flex-end' : 'flex-start'}; border-color: rgba(139, 92, 246, 0.4);">
-              <div class="meta" style="color: #a78bfa;"><span>${item.sender === ADMIN_USER ? "🛠️ " : ""}${escapeHtml(item.sender || "Kullanıcı")}</span><span>${time}</span></div>
+              <div class="meta" style="color: #a78bfa;"><span>${item.sender === ADMIN_USER ? "🛠️ " : ""}${accountNameHtml(item.sender, item.senderDisplayName || item.sender || "Kullanıcı")}</span><span>${time}</span></div>
               <div class="text">${formatMarkdown(item.text)}</div>
             </div>
           `;
@@ -8368,6 +8385,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
       currentUser = null;
       isAdmin = false;
+      stopAccountNameListeners();
       currentUltra = null; currentApex=null; unsubscribeApexSelf?.(); unsubscribeApexSelf=null; sessionStorage.removeItem("glogego_gs_"+normalizeKey(currentUser)); stopGs(); dualModelIds=[]; dualMode=false;
       currentPro = null;
       currentPlus = null;
@@ -8448,13 +8466,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
       applyUltraTheme();
       updateActiveModelUI();
-      if (proChatBtn) proChatBtn.classList.toggle("hidden", !(isAdmin || proActive || ultraActive));
+      const canUseProChat = isAdmin || proActive || ultraActive;
+      proChatBtn?.classList.toggle("hidden", !canUseProChat);
+      if (!canUseProChat && !proChatPanel.classList.contains("hidden")) {
+        proChatPanel.classList.add("hidden");
+        unsubscribeProChat?.();
+        unsubscribeProChat = null;
+      }
     }
 
     function updatePlusStatusText() {
       if (!plusStatusText) return;
       if (isAdmin) {
-        plusStatusText.textContent = "Admin: Plus, PRO, ULTRA aktivasyon ve ULTRA GP ödül kodlarını yönetebilirsin.";
+        plusStatusText.textContent = "Admin olarak Ticket kayıtlarını ve aktivasyon kodlarını yönetebilirsin.";
         return;
       }
       const plusMs = getPlusRemainingMs(currentPlus);
@@ -8489,7 +8513,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         .map((data) => {
           const ms = getPlusRemainingMs(data);
           return `<div class="plus-row">
-            <div><strong>${escapeHtml(data.username || "Bilinmeyen")}</strong><div class="muted">${ms > 0 ? "Aktif" : "Bitti"}</div></div>
+            <div><strong>${accountNameHtml(data.username, data.username || "Bilinmeyen", data.id)}</strong><div class="muted">${ms > 0 ? "Aktif" : "Bitti"}</div></div>
             <div style="text-align:right"><strong>${escapeHtml(formatDaysLeft(ms))}</strong></div>
           </div>`;
         });
@@ -8512,7 +8536,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         .map((data) => {
           const ms = getProRemainingMs(data);
           return `<div class="plus-row">
-            <div><strong style="color:#c4b5fd;">${escapeHtml(data.username || "Bilinmeyen")}</strong></div>
+            <div><strong style="color:#c4b5fd;">${accountNameHtml(data.username, data.username || "Bilinmeyen", data.id)}</strong></div>
             <div style="text-align:right"><strong>${escapeHtml(formatDaysLeft(ms))}</strong></div>
           </div>`;
         });
@@ -8534,7 +8558,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         .sort((a, b) => getUltraRemainingMs(b) - getUltraRemainingMs(a))
         .map((data) => {
           const ms = getUltraRemainingMs(data);
-          return `<div class="plus-row ultra-member-frame"><div><strong style="color:#e9d5ff;">👑 ${escapeHtml(data.username || "Bilinmeyen")}</strong><div class="muted">${ms > 0 ? "Aktif ULTRA" : "Süresi bitti"}</div></div><div style="text-align:right"><strong>${escapeHtml(formatDaysLeft(ms))}</strong></div></div>`;
+          return `<div class="plus-row ultra-member-frame"><div><strong style="color:#e9d5ff;">👑 ${accountNameHtml(data.username, data.username || "Bilinmeyen", data.id)}</strong><div class="muted">${ms > 0 ? "Aktif ULTRA" : "Süresi bitti"}</div></div><div style="text-align:right"><strong>${escapeHtml(formatDaysLeft(ms))}</strong></div></div>`;
         });
       ultraAdminList.innerHTML = rows.length ? rows.join("") : '<div class="empty" style="padding:18px;">ULTRA kullanıcısı yok.</div>';
     }
@@ -9902,12 +9926,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function renderGs(){
       const r=gsRoom;if(!r)return;renderGsClock();
-      document.getElementById('gsPlayers').textContent=r.players.map(p=>p.user).join(' · ');
+      document.getElementById('gsPlayers').innerHTML = r.players.map(p => accountNameHtml(p.user)).join(' · ');
       const mine=r.phase==='selecting'&&r.order[r.turn]===gsKey();
       document.getElementById('gsItems').classList.toggle('hidden',!mine);
       document.getElementById('gsBidForm').classList.toggle('hidden',r.phase!=='bidding'||r.sellerKey===gsKey());
       document.getElementById('gsItemTitle').textContent=r.item?.title||'';
-      document.getElementById('gsHighest').textContent=r.bid?`${r.bid.user}: ${r.bid.amount} ${r.bid.currency.toUpperCase()} (${r.bid.valueGp} GP)`:'Henüz teklif yok';
+      document.getElementById('gsHighest').innerHTML = r.bid ? `${accountNameHtml(r.bid.user)}: ${escapeHtml(r.bid.amount)} ${escapeHtml(r.bid.currency.toUpperCase())} (${escapeHtml(r.bid.valueGp)} GP)` : 'Henüz teklif yok';
       gsNotice(r.phase==='waiting'?'4 kişi dolunca veya süre sonunda en az 2 kişiyle başlar.':r.phase==='selecting'?`${r.players.find(p=>p.key===r.order[r.turn])?.user||'Oyuncu'} ürün seçiyor (30 sn).`:r.phase==='bidding'?'Her en yüksek teklif sayacı 15 saniyeye yeniler. 1 UP = 1000 GP.':r.result||'Tur kapandı.');
     }
     async function loadGsItems(){
@@ -10014,11 +10038,106 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if(Date.now()-apexAdminCacheAt<60000)return;
       const box=document.getElementById('apexAdminRecords');box.textContent='Yükleniyor…';
       try{const [members,codes]=await Promise.all([getDocs(query(collection(db,'apexMembers'),limit(100))),getDocs(query(collection(db,'apexCodes'),limit(100)))]);
-        box.innerHTML='<strong>APEX üyeleri</strong>'+members.docs.map(d=>{const m=d.data();return `<div class="plus-row"><span>${escapeHtml(m.username||d.id)}</span><small>${escapeHtml(formatDaysLeft((m.apexUntil?.toMillis?.()||0)-Date.now()))}</small></div>`;}).join('')+'<strong>APEX kodları</strong>'+codes.docs.map(d=>{const c=d.data();return `<div class="plus-row"><span>${escapeHtml(c.code||d.id)}</span><small>${Number(c.daysGranted)||0} gün · ${Number(c.usedCount)||0}/${Number(c.maxUses)||1}</small></div>`;}).join('');apexAdminCacheAt=Date.now();
+        box.innerHTML='<strong>APEX üyeleri</strong>'+members.docs.map(d=>{const m=d.data();return `<div class="plus-row"><span>${accountNameHtml(m.username, m.username || d.id, d.id)}</span><small>${escapeHtml(formatDaysLeft((m.apexUntil?.toMillis?.()||0)-Date.now()))}</small></div>`;}).join('')+'<strong>APEX kodları</strong>'+codes.docs.map(d=>{const c=d.data();return `<div class="plus-row"><span>${escapeHtml(c.code||d.id)}</span><small>${Number(c.daysGranted)||0} gün · ${Number(c.usedCount)||0}/${Number(c.maxUses)||1}</small></div>`;}).join('');apexAdminCacheAt=Date.now();
       }catch(e){box.textContent=e.message;}
     }
     // Hesap adı sabit veri kimliğinden ayrılır. Eski kimlik, tüm geçmiş ve varlıkların anahtarıdır.
+    const visibleAccountNames = new Map();
+    const displayedAccountNames = new Map();
+    const observedAccountNames = new Set();
+    const accountNameSelector = "[data-account-name-id]";
+
+    function refreshDisplayedAccountNames(id) {
+      for (const node of observedAccountNames) {
+        if (node.dataset.accountNameId !== id) continue;
+        const name = displayedAccountNames.get(id) || node.dataset.accountNameFallback;
+        if (node.textContent !== name) node.textContent = name;
+      }
+    }
+
+    function accountNameHtml(user, fallback = user, documentId = "") {
+      fallback = fallback || user || "Kullanıcı";
+      if (!user && !documentId) return escapeHtml(fallback);
+      if (user && normalizeKey(user) === normalizeKey(ADMIN_USER)) return "Admin";
+      const id = documentId || gpDocId(user);
+      const ownName = user === currentUser && !isAdmin ? accountDisplayName : "";
+      const name = ownName || displayedAccountNames.get(id) || fallback;
+      return `<span data-account-name-id="${escapeHtml(id)}" data-account-name-fallback="${escapeHtml(fallback)}">${escapeHtml(name)}</span>`;
+    }
+
+    function unwatchAccountName(node) {
+      const id = node.dataset.accountNameId;
+      const entry = visibleAccountNames.get(id);
+      if (!entry || !entry.nodes.delete(node) || entry.nodes.size) return;
+      entry.stop();
+      visibleAccountNames.delete(id);
+    }
+
+    const accountNameVisibility = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!currentUser || !target.isConnected || !isIntersecting) {
+          unwatchAccountName(target);
+          continue;
+        }
+        const id = target.dataset.accountNameId;
+        if (!isAdmin && id === gpDocId(currentUser)) continue;
+        let entry = visibleAccountNames.get(id);
+        if (!entry) {
+          const stop = managedSnapshot("core", doc(db, "gpBalances", id), (snapshot) => {
+            displayedAccountNames.set(id, String(snapshot.data()?.displayName || ""));
+            refreshDisplayedAccountNames(id);
+          });
+          entry = { stop, nodes: new Set() };
+          visibleAccountNames.set(id, entry);
+        }
+        entry.nodes.add(target);
+      }
+    });
+
+    function forEachAccountNameNode(nodes, visit) {
+      for (const node of nodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.matches(accountNameSelector)) visit(node);
+        node.querySelectorAll(accountNameSelector).forEach(visit);
+      }
+    }
+
+    new MutationObserver((records) => {
+      for (const { addedNodes, removedNodes } of records) {
+        forEachAccountNameNode(removedNodes, (node) => {
+          if (node.isConnected) return;
+          accountNameVisibility.unobserve(node);
+          observedAccountNames.delete(node);
+          unwatchAccountName(node);
+        });
+        forEachAccountNameNode(addedNodes, (node) => {
+          if (!node.isConnected || observedAccountNames.has(node)) return;
+          observedAccountNames.add(node);
+          accountNameVisibility.observe(node);
+        });
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+
+    function rememberOwnAccountName() {
+      if (!currentUser || isAdmin) return;
+      const id = gpDocId(currentUser);
+      displayedAccountNames.set(id, accountDisplayName);
+      refreshDisplayedAccountNames(id);
+    }
+
+    function stopAccountNameListeners() {
+      for (const entry of visibleAccountNames.values()) entry.stop();
+      visibleAccountNames.clear();
+      displayedAccountNames.clear();
+      for (const node of observedAccountNames) {
+        node.textContent = node.dataset.accountNameFallback;
+        accountNameVisibility.unobserve(node);
+        accountNameVisibility.observe(node);
+      }
+    }
+
     function updateAccountNameUI() {
+      rememberOwnAccountName();
       document.getElementById("renameAccountBox")?.classList.toggle("hidden", !currentUser || isAdmin);
       if (currentUser) userPill.textContent = isAdmin ? "Admin" : (accountDisplayName || currentUser);
       const label = document.getElementById("renameAccountCurrent");
@@ -10170,6 +10289,51 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         nameEl.value="";passEl.value="";msg.textContent=`OP hesap oluşturuldu · ${catalog.size} ürün · 365 gün Tickets.`;
       }catch(err){msg.textContent=err.message||"OP hesap oluşturulamadı.";}finally{btn.disabled=false;}
     }
+    async function deleteAdminTicket(event) {
+      event.preventDefault();
+      if (!isAdmin || !currentUser) return;
+      const session = quotaSession;
+      const name = document.getElementById("adminTicketDeleteUser").value.trim();
+      const tier = document.getElementById("adminTicketDeleteTier").value;
+      const button = document.getElementById("adminTicketDeleteBtn");
+      const message = document.getElementById("adminTicketDeleteMsg");
+      if (button.disabled || !name || !["plus", "pro", "ultra", "apex"].includes(tier)) return;
+      const label = tier === "plus" ? "Plus" : tier.toUpperCase();
+      button.disabled = true;
+      message.textContent = "";
+      try {
+        const user = await resolveAccountName(name);
+        if (!isAdmin || session !== quotaSession) return;
+        const ref = doc(db, tier + "Members", plusDocId(user));
+        const existing = await getDocFromServer(ref);
+        if (!isAdmin || session !== quotaSession) return;
+        if (!existing.exists()) throw new Error("Bu kullanıcı için " + label + " Ticket kaydı bulunamadı.");
+        const profile = await getDoc(doc(db, "gpBalances", gpDocId(user))).catch(() => null);
+        if (!isAdmin || session !== quotaSession) return;
+        const displayName = profile?.data()?.displayName || user;
+        if (!globalThis.confirm(displayName + " hesabının " + label + " Ticket’ı kalıcı olarak silinsin mi?")) return;
+        await runTransaction(db, async (tx) => {
+          const latest = await tx.get(ref);
+          if (!isAdmin || session !== quotaSession) throw new Error("Oturum değişti.");
+          if (!latest.exists()) throw new Error("Ticket kaydı zaten silinmiş.");
+          if (!snapshotEqual(latest, existing)) throw new Error("Ticket kaydı değişti. Silme işlemini yeniden başlat.");
+          tx.delete(ref);
+        });
+        if (!isAdmin || session !== quotaSession) return;
+        message.textContent = displayName + " hesabının " + label + " Ticket’ı silindi.";
+        if (tier === "apex") {
+          apexAdminCacheAt = 0;
+          const records = document.getElementById("apexAdminRecords");
+          if (plusPanelOpen && records?.childElementCount) void refreshApexAdmin();
+        }
+      } catch (error) {
+        if (isAdmin && session === quotaSession) message.textContent = error.message || "Ticket silinemedi.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("adminTicketDeleteForm").addEventListener("submit", deleteAdminTicket);
     document.getElementById("renameAccountBtn").addEventListener("click",()=>void renameAccount());
     document.getElementById("opAccountBtn").addEventListener("click",()=>void createOpAccount());
     initApexUI();
