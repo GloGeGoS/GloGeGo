@@ -93,6 +93,8 @@ GloGeGo APEX integration / deployment notes:
     @media(min-width:320px) and (max-width:560px) { #gloBankMetrics, #gloFactoryMetrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media(max-width:560px) { .glo-body { padding:10px; } .glo-row > button { flex:1 1 auto; } .glo-panel > summary { padding:13px; } }
     @media(prefers-reduced-motion:reduce) { .glo-card [data-glo-action], .glo-body button { transition:none; } }
+    #gloTradeMyMaterials .trade-room-item label { width:100%; justify-content:space-between; }
+    #gloTradeMyMaterials input[data-glo-trade-material] { width:5.5rem; min-height:36px; }
 </style>
   <title>GloGeGo | APEX</title>
   <style>
@@ -6095,7 +6097,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const invQ = query(collection(db, "gpInventory"), where("ownerKey", "==", userKey));
         unsubscribeInventory = managedSnapshot("store", invQ, (snap) => {
           userInventory = [];
-          snap.forEach((d) => userInventory.push({ id: d.id, ...d.data() }));
+          snap.forEach((d) => userInventory.push({ ...d.data(), id:d.id }));
           userInventory.sort((a, b) => (b.acquiredAtClient || 0) - (a.acquiredAtClient || 0));
           renderInventoryAndTradeSelection();
         });
@@ -6562,7 +6564,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         statusEl.textContent = msg;
         statusEl.style.color = ok ? "#4ade80" : "#f87171";
       };
-      if (!currentUser || isAdmin) return setTradeMsg("Takas daveti göndermek için normal kullanıcı hesabıyla giriş yap.");
+      if (!currentUser) return setTradeMsg("Takas daveti göndermek için giriş yap.");
 
       let targetRaw = document.getElementById("tradeTargetUser")?.value.trim() || "";
       let targetKey = normalizeKey(targetRaw);
@@ -6776,8 +6778,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           activeTradeRoomData = latest;
           renderTradeRoom();
           const myKey = normalizeKey(currentUser);
-          const fromOffer = getTradeOffer(latest, latest.fromKey);
-          const toOffer = getTradeOffer(latest, latest.toKey);
+          const fromOffer = getTradeOffer(latest,latest.fromKey || normalizeKey(latest.fromUser));
+          const toOffer = getTradeOffer(latest,latest.toKey || normalizeKey(latest.toUser));
           if (latest.status === "negotiating" && fromOffer.confirmed && toOffer.confirmed) {
             void finalizeLiveTrade(latest.id);
           }
@@ -6827,7 +6829,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function renderTradeRoomSummary() {
       const mySummary = document.getElementById("tradeRoomMySummary");
       if (!mySummary) return;
-      const chosen = userInventory.filter((item) => item.marketListed !== true && tradeDraftItems.includes(item.id));
+      const chosen = userInventory.filter(item => gloTradeItemEligible(item,normalizeKey(currentUser)) && tradeDraftItems.includes(item.id));
       mySummary.textContent = `Teklifin: ${formatGp(tradeDraftGp)} · 💎 ${formatUp(tradeDraftUp)} + ${chosen.length} ürün + ${gloTotal(gloTradeDraft)} malzeme`;
     }
 
@@ -6865,7 +6867,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
 
       const myItemsEl = document.getElementById("tradeRoomMyItems");
-      const tradeableInventory = userInventory.filter((item) => item.marketListed !== true);
+      const tradeableInventory = userInventory.filter(item => gloTradeItemEligible(item,myKey));
       if (!tradeableInventory.length) {
         myItemsEl.innerHTML = `<div class="trade-room-empty">Takas edilebilir eşyan yok. Satıştaki eşyalar önce pazardan çekilmeli. GP veya UP ekleyerek de takas yapabilirsin.</div>`;
       } else {
@@ -6883,6 +6885,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         }).join("");
       }
 
+      const unavailable = tradeDraftItems.filter(id => !tradeableInventory.some(item => item.id === id));
+      for (const id of unavailable) {
+        const label = userInventory.find(item => item.id === id)?.title || myOffer.items.find(item => item.id === id)?.title || "Envanterde bulunamayan eşya";
+        myItemsEl.insertAdjacentHTML("beforeend",`<div class="trade-room-item"><label><input type="checkbox" data-trade-room-item="${escapeHtml(id)}" checked ${myOffer.confirmed ? "disabled" : ""}><strong>${escapeHtml(label)} · Tekliften çıkar</strong></label></div>`);
+      }
       const otherItemsEl = document.getElementById("tradeRoomOtherItems");
       otherItemsEl.innerHTML = otherOffer.items.length ? otherOffer.items.map((item) => {
         const saleV = item.salePriceGp !== undefined ? item.salePriceGp : (item.priceGp || 0);
@@ -6935,9 +6942,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function saveTradeDraft() {
       if (!activeTradeRoomId || !activeTradeRoomData || !currentUser) return false;
+      const roomAtStart = activeTradeRoomId, generation = gloViewGeneration;
       if (tradeSaveInFlight) {
         await new Promise((resolve) => setTimeout(resolve, 100));
-        return saveTradeDraft();
+        return roomAtStart === activeTradeRoomId && generation === gloViewGeneration ? saveTradeDraft() : false;
       }
       tradeSaveInFlight = true;
       const tradeId = activeTradeRoomId;
@@ -6961,15 +6969,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         tradeSaveInFlight = false;
         return false;
       }
-      const items = userInventory.filter((item) => item.marketListed !== true && wantedIds.includes(item.id)).map((item) => ({
-        id: item.id,
-        productId: item.productId || "",
-        title: item.title || "Eşya",
-        currency: getItemCurrency(item),
-        salePriceGp: getItemSaleValue(item),
-        priceGp: getItemSaleValue(item)
-      }));
       try {
+        gloRequire(wantedIds.every(id => typeof id === "string" && id && !id.includes("/")),"Geçersiz eşya kimliği.");
         await runTransaction(db, async (tx) => {
           const ref = doc(db, "gpTrades", tradeId);
           const snap = await tx.get(ref);
@@ -6980,14 +6981,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           if (myKey !== fromKey && myKey !== toKey) throw new Error("Bu takas odasına erişim yetkin yok.");
           const offers = { ...(data.offers || {}) };
           const oldOffer = offers[myKey] || { gp: 0, up: 0, items: [], confirmed: false };
-          const oldItems = Array.isArray(oldOffer.items) ? oldOffer.items : [];
+          const oldItems = getTradeOffer({offers},myKey).items;
+          const records = await Promise.all(wantedIds.map(id => tx.get(doc(db,"gpInventory",id))));
+          gloRequire(generation === gloViewGeneration && tradeId === activeTradeRoomId,"Takas odası değişti.");
+          const items = records.map(record => {
+            const item = record.data();
+            gloRequire(gloTradeItemEligible(item,myKey),`${item?.title || "Seçilen eşya"} takasa uygun değil. Tekliften çıkarıp yeniden dene.`);
+            return gloTradeItemPayload(item,record.id);
+          });
           const oldSignature = JSON.stringify({ gp: Math.max(0, normalizeGpNumber(oldOffer.gp, 0)), up: Math.max(0, normalizeGpNumber(oldOffer.up, 0)), ids: oldItems.map((x) => x.id).sort(), materials:gloSignature(gloTradeQuantities(oldOffer.materials)) });
           const newSignature = JSON.stringify({ gp: gpValue, up: upValue, ids: items.map((x) => x.id).sort(), materials:gloSignature(materials) });
-          const changed = oldSignature !== newSignature;
-          if (changed) {
-            for (const key of Object.keys(offers)) offers[key] = { ...offers[key], confirmed: false };
-          }
-          offers[myKey] = { gp: gpValue, up: upValue, items, materials, confirmed: changed ? false : !!oldOffer.confirmed, updatedAtClient: Date.now() };
+          if (oldSignature === newSignature) return;
+          for (const key of Object.keys(offers)) offers[key] = { ...offers[key], confirmed:false };
+          offers[myKey] = { gp: gpValue, up: upValue, items, materials, confirmed:false, updatedAtClient: Date.now() };
           tx.update(ref, { offers, updatedAt: serverTimestamp(), updatedAtClient: Date.now() });
         });
         setTradeRoomNotice("✅ Teklifin kaydedildi ve rakibin ekranında canlı güncellendi.", true);
@@ -7050,6 +7056,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const fromOffer = getTradeOffer({ offers }, fromKey);
           const toOffer = getTradeOffer({ offers }, toKey);
           if (!fromOffer.confirmed || !toOffer.confirmed) return "waiting";
+          gloRequire(fromKey && toKey && fromKey !== toKey && gpDocId(fromUser) !== gpDocId(toUser),"Takas için iki ayrı hesap gerekli.");
           if (!tradeOfferHasValue(fromOffer) && !tradeOfferHasValue(toOffer)) throw new Error("En az bir teklif ürün, malzeme, GP veya UP içermeli.");
 
           const fromBalRef = doc(db, "gpBalances", gpDocId(fromUser));
@@ -7085,12 +7092,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const toItemSnaps = [];
           for (const entry of fromItemRefs) {
             const itemSnap = await tx.get(entry.ref);
-            if (!itemSnap.exists() || itemSnap.data()?.ownerKey !== fromKey || itemSnap.data()?.marketListed === true) throw new Error(`${entry.item.title || "Ürün"} artık ${fromUser} envanterinde değil veya oyuncu pazarında satışta.`);
+            if (!gloTradeItemEligible(itemSnap.data(),fromKey)) throw new Error(`${entry.item.title || "Ürün"} artık ${fromUser} envanterinde değil veya oyuncu pazarında satışta.`);
             fromItemSnaps.push({ ...entry, data: itemSnap.data() });
           }
           for (const entry of toItemRefs) {
             const itemSnap = await tx.get(entry.ref);
-            if (!itemSnap.exists() || itemSnap.data()?.ownerKey !== toKey || itemSnap.data()?.marketListed === true) throw new Error(`${entry.item.title || "Ürün"} artık ${toUser} envanterinde değil veya oyuncu pazarında satışta.`);
+            if (!gloTradeItemEligible(itemSnap.data(),toKey)) throw new Error(`${entry.item.title || "Ürün"} artık ${toUser} envanterinde değil veya oyuncu pazarında satışta.`);
             toItemSnaps.push({ ...entry, data: itemSnap.data() });
           }
 
@@ -7212,7 +7219,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const tradeId = btn.dataset.tradeCancel;
         btn.disabled = true;
         try {
-          await updateDoc(doc(db, "gpTrades", tradeId), { status: "cancelled", cancelledAt: serverTimestamp(), updatedAtClient: Date.now() });
+          await gloCancelTrade(tradeId);
           if (activeTradeRoomId === tradeId) finishTradeRoom("Takas iptal edildi.", false);
           setGpUserMsg("Takas daveti/odası kapatıldı.", true);
         } catch (err) {
@@ -8637,6 +8644,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function logout() {
       gloReset(true);
+      userInventory = [];
+      incomingTrades = [];
+      outgoingTrades = [];
       resetQuotaSession();
       quotaEditorOpen=false;quotaEditorDirty=false;quotaEditorSignature="";
       for(const id of ["modelQuotaSearch","adminCustomModelSearch"]){const input=document.getElementById(id);if(input)input.value="";}
@@ -9782,7 +9792,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!activeTradeRoomId) return;
       const id = activeTradeRoomId;
       try {
-        await updateDoc(doc(db, "gpTrades", id), { status: "cancelled", cancelledAt: serverTimestamp(), updatedAtClient: Date.now() });
+        await gloCancelTrade(id);
       } catch (err) {
         setTradeRoomNotice(err?.message || "Takas iptal edilemedi.");
       }
@@ -11281,7 +11291,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           guard();
           if (data.gloCraftOperation === intent.id || prior.exists()) return;
           const latest = recipeSnap.data(), product = productSnap.data();
-          gloRequire(latest?.active && latest.signature === signature && gloSignature(latest.items) === signature && product && !product.isArchived && product.craftable === true, "Tarif değişti veya üretime kapatıldı.");
+          gloRequire(latest?.active && latest.signature === signature && gloSignature(latest.items) === signature && product?.craftable === true, "Tarif değişti veya üretime kapatıldı.");
           gloRequire(materialSnaps.every(snap => snap.exists() && !snap.data().archived),"Tarifte kullanım dışı malzeme bulunuyor.");
           const current = gloFactoryFee(data,await gloLiveConfig(tx,data));
           guard();
@@ -11702,7 +11712,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const [next,old] = await Promise.all([nextRef ? tx.get(nextRef) : null,oldRef ? tx.get(oldRef) : null]);
         guard();
         gloRequire(productSnap.exists(),"Ürün artık bulunamıyor.");
-        gloRequire(!active || (productSnap.data().isArchived !== true && materialSnaps.every(snap => snap.exists() && !snap.data().archived)),"Etkin tarifte kaldırılmış ürün veya arşivli malzeme kullanılamaz.");
+        gloRequire(!active || materialSnaps.every(snap => snap.exists() && !snap.data().archived),"Etkin tarifte arşivli veya eksik malzeme kullanılamaz.");
         gloRequire(!next?.exists() || next.data().productId === id,"Aynı malzeme birleşimi başka bir etkin tarifte kullanılıyor.");
         const data = { title:productSnap.data().title || "Ürün",items,signature,signatureKey,active,stockLinked };
         if (old?.data()?.productId === id) tx.delete(oldRef);
@@ -12084,7 +12094,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!isAdmin || !gloOpen("gloFactoryAdmin")) return;
       gloEl("gloAdminRecipes").innerHTML = gloCatalog("recipes").map(recipe => {
         const product = gloFind("products",recipe.id);
-        const state = !product || product.isArchived ? "Ürün kaldırılmış" : !recipe.active || product.craftable !== true ? "Üretime kapalı" : "Üretime açık";
+        const state = !product ? "Ürün kaydı yok" : `${!recipe.active || product.craftable !== true ? "Üretime kapalı" : "Üretime açık"}${product.isArchived ? " · Mağaza arşivinde" : ""}`;
         const items = Object.entries(gloObject(recipe.items)).map(([id,count]) => `${gloName(id)} ×${count}${gloMaterialAvailable(id) ? "" : " (kullanılamıyor)"}`).join(" · ");
         return `<div class="glo-row"><span><strong>${escapeHtml(product?.title || recipe.title)}</strong><br><small class="muted">${state}${recipe.stockLinked ? " · Mağaza stoğuna bağlı" : ""}${items ? ` · ${escapeHtml(items)}` : ""}</small></span>${product ? `<button type="button" class="btn secondary" data-glo-action="recipeEdit" data-id="${escapeHtml(recipe.id)}">Tarifi düzenle</button>` : ""}</div>`;
       }).join("") || gloEmpty("Henüz kayıtlı tarif yok.");
@@ -12114,7 +12124,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const {product,error} = gloRecipeProductState(recipe);
       if (error) return "Ürün doğrulanamadı. Yenilemeyi dene.";
       if (product === undefined) return "Ürün ve stok doğrulanıyor…";
-      if (!product || product.isArchived) return "Ürün kaldırılmış.";
+      if (!product) return "Ürün kaydı bulunamadı.";
       if (product.craftable !== true) return "Üretime kapalı.";
       return recipe.stockLinked && gloStock(product) <= 0 ? "Bağlı mağaza stoğu tükendi." : "";
     }
@@ -12214,6 +12224,22 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     let gloTradeDraft = {};
+    function gloTradeItemEligible(item, ownerKey) {
+      return !!item && item.ownerKey === ownerKey && !item.marketListed && !item.auctionRoomId && item.tradable !== false && item.tradeable !== false;
+    }
+    function gloTradeItemPayload(item,id) {
+      const price = Math.max(0,normalizeGpNumber(getItemSaleValue(item),0));
+      return {id,productId:String(item.productId || ""),title:String(item.title || "Eşya"),currency:getItemCurrency(item),salePriceGp:price,priceGp:price};
+    }
+    async function gloCancelTrade(tradeId) {
+      const userKey = normalizeKey(currentUser);
+      await runTransaction(db,async tx => {
+        const ref = doc(db,"gpTrades",tradeId), trade = (await tx.get(ref)).data();
+        if (!trade || !["pending","negotiating"].includes(trade.status)) return;
+        gloRequire(userKey && [trade.fromKey || normalizeKey(trade.fromUser),trade.toKey || normalizeKey(trade.toUser)].includes(userKey),"Bu takasa katılmıyorsun.");
+        tx.update(ref,{status:"cancelled",cancelledAt:serverTimestamp(),updatedAtClient:Date.now()});
+      });
+    }
     function gloTradeQuantities(values) {
       return Object.fromEntries(Object.entries(gloObject(values)).filter(([id,amount]) => /^[A-Za-z0-9_-]{1,120}$/.test(id) && gloCount(amount)));
     }
