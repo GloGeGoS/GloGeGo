@@ -93,8 +93,26 @@ GloGeGo APEX integration / deployment notes:
     @media(min-width:320px) and (max-width:560px) { #gloBankMetrics, #gloFactoryMetrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media(max-width:560px) { .glo-body { padding:10px; } .glo-row > button { flex:1 1 auto; } .glo-panel > summary { padding:13px; } }
     @media(prefers-reduced-motion:reduce) { .glo-card [data-glo-action], .glo-body button { transition:none; } }
-    #gloTradeMyMaterials .trade-room-item label { width:100%; justify-content:space-between; }
-    #gloTradeMyMaterials input[data-glo-trade-material] { width:5.5rem; min-height:36px; }
+    #gloTradeMyMaterials .trade-room-item label { flex:1; min-height:28px; }
+    #gloTradeMyMaterials [data-glo-material-more] { justify-self:start; }
+    .glo-look-badges { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; vertical-align:middle; max-width:100%; }
+    .glo-look-badge { display:inline-block; color:#d6e4ff; background:#203151; border:1px solid #567396; border-radius:6px; padding:2px 6px; font-size:10px; font-weight:850; letter-spacing:.04em; line-height:1.35; overflow-wrap:anywhere; }
+    .glo-look-badge[data-tag="limited"] { color:#221506; background:#ffe08a; border-color:#fff1b8; font-weight:950; }
+    .glo-look-badge[data-tag="exclusive"], .glo-look-badge[data-tag="special"] { background:#4a2c70; border-color:#ad84e8; }
+    .glo-look-badge[data-tag="apex"] { color:#fff2ff; background:#692b67; border-color:#f8a5ea; }
+    .glo-look-badge[data-tag="new"], .glo-look-badge[data-tag="event"] { color:#bcffe8; background:#164338; border-color:#56c3a5; }
+    [data-look-frame="gold"] { --glo-look-tint:#f6c96b; } [data-look-glow="gold"] { --glo-glow-tint:#f6c96b; }
+    [data-look-frame="purple"] { --glo-look-tint:#bb8eff; } [data-look-glow="purple"] { --glo-glow-tint:#bb8eff; }
+    [data-look-frame="ice"] { --glo-look-tint:#89dfff; } [data-look-glow="ice"] { --glo-glow-tint:#89dfff; }
+    [data-look-frame="neon"] { --glo-look-tint:#70f0c1; } [data-look-glow="neon"] { --glo-glow-tint:#70f0c1; }
+    [data-look-style="apex"] { --glo-look-tint:#f2a0df; background-image:linear-gradient(145deg,#f684df26,transparent 70%); }
+    [data-look-style="collector"] { background-image:linear-gradient(145deg,#ddae6730,transparent 69%); }
+    [data-look-frame] { border-color:var(--glo-look-tint,#8ac4ff) !important; }
+    [data-look-glow] { box-shadow:inset 0 0 14px color-mix(in srgb,var(--glo-glow-tint,#8ac4ff) 22%,transparent); }
+    [data-look-effect="aura"] { box-shadow:inset 0 0 18px color-mix(in srgb,var(--glo-glow-tint,#8ac4ff) 26%,transparent),0 0 9px color-mix(in srgb,var(--glo-glow-tint,#8ac4ff) 18%,transparent); }
+    [data-look-shine], [data-look-effect="pulse"] { animation:glo-look-shimmer .8s ease-out 1; }
+    @keyframes glo-look-shimmer { 45% { filter:brightness(1.23); } }
+    @media(prefers-reduced-motion:reduce) { [data-look-shine], [data-look-effect="pulse"] { animation:none; } }
 </style>
   <title>GloGeGo | APEX</title>
   <style>
@@ -2289,11 +2307,13 @@ GloGeGo APEX integration / deployment notes:
         <label>Nadirlik<select name="rarity" class="gp-input" data-glo-options="rarities"></select></label>
       </div>
       <div class="glo-row"><button type="submit" class="btn">Malzemeyi kaydet</button><button id="gloMaterialArchiveBtn" type="button" class="btn secondary" data-glo-action="materialArchive" disabled>Malzemeyi arşivle</button></div>
+      <div id="gloMaterialAdminPreview"></div>
       <div class="glo-status" role="status" data-glo-status></div>
     </form>
     <details class="glo-card">
       <summary>Toplu malzeme ekle</summary>
       <div class="glo-body" data-glo-uploader="materials">
+        <p class="muted">Örnek görünüm: <code>frame=gold</code>, <code>badge=exclusive</code>, <code>shine=true</code>.</p>
         <div class="glo-row"><label>Malzeme dosyası <input class="gp-input" type="file" accept=".txt,.json" data-glo-file="materials"></label><button type="button" class="btn secondary" data-glo-action="template" data-kind="materials">TXT şablonu</button><button type="button" class="btn secondary" data-glo-action="template" data-kind="materials" data-format="json">JSON şablonu</button></div>
         <div class="glo-list" data-glo-preview></div>
         <div><button type="button" class="btn" data-glo-action="import" data-kind="materials" disabled>Malzemeleri aktar</button></div>
@@ -2581,6 +2601,7 @@ GloGeGo APEX integration / deployment notes:
   <div class="glo-body" data-glo-uploader="products">
     <p class="muted">TXT dosyasında her satıra bir <code>alan=değer</code> yaz, ürünleri boş satırla ayır. JSON dosyasına nesne dizisi ekle.</p>
     <p class="muted">Dosya ödülü için <code>actionType=file</code> ve <code>rewardFileUrl</code> alanında bir HTTPS bağlantısı kullan.</p>
+    <details class="glo-card"><summary>Rozet ve efekt alanları</summary><div class="muted"><p><code>badge=limited, event</code> · <code>badgeText=Gece Serisi</code> · <code>label=KOLEKSİYON</code></p><p>Rozetler: limited, exclusive, new, event, special, apex. <code>limited=true</code> ayrı bir LIMITED rozeti ekler.</p><p><code>effect</code>: glow, aura, shine, pulse. <code>frame</code> ve <code>glow</code>: neon, gold, purple, ice. <code>shine=true</code> kısa parıltı ekler.</p><p><code>specialStyle</code>, <code>inventoryStyle</code> ve <code>tradeStyle</code>: collector, apex veya çerçeve renklerinden biri. Örnek TXT ve JSON şablonlarında arşiv ürünü de bulunur.</p></div></details>
     <label>Aktarım türü <select class="gp-input" data-glo-import-mode><option value="add">Yalnızca yeni kayıtları ekle</option><option value="update">Seçilen mevcut kayıtları güncelle</option></select></label>
     <p class="muted">Güncellemede kayıtlar ad ve kategoriyle veya <code>id</code> alanıyla eşleşir. Dosyaya yalnızca değiştirmek istediğin alanları ekleyebilirsin.</p>
     <div class="glo-row">
@@ -2618,6 +2639,7 @@ GloGeGo APEX integration / deployment notes:
     <details class="glo-card">
       <summary>TXT veya JSON ile toplu ekipman ekle</summary>
       <div class="glo-body" data-glo-uploader="equipment">
+        <p class="muted">Örnek görünüm: <code>effect=glow</code>, <code>frame=neon</code>, <code>badge=new</code>.</p>
         <label>Aktarım türü <select class="gp-input" data-glo-import-mode><option value="add">Yalnızca yeni kayıtları ekle</option><option value="update">Seçilen mevcut kayıtları güncelle</option></select></label>
         <div class="glo-row"><label>Ekipman dosyası <input class="gp-input" type="file" accept=".txt,.json" data-glo-file="equipment"></label><button class="btn secondary" type="button" data-glo-action="template" data-kind="equipment">TXT şablonu</button><button class="btn secondary" type="button" data-glo-action="template" data-kind="equipment" data-format="json">JSON şablonu</button></div>
         <div class="glo-list" data-glo-preview></div>
@@ -3171,6 +3193,7 @@ GloGeGo APEX integration / deployment notes:
       <div class="gp-modal-content">
         <img id="gpModalImg" class="gp-modal-image" alt="Ürün görseli" />
         <div id="gloModalPlaceholder" class="glo-placeholder hidden" aria-hidden="true"></div>
+        <div id="gloModalLook"></div>
         <div>
           <div id="gpModalDesc" class="gp-modal-desc"></div>
           <div id="gpModalMeta" class="gp-modal-meta"></div>
@@ -5281,9 +5304,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const stock = Math.max(0, normalizeGpNumber(item.stock, item.stock === undefined ? 5 : 0));
         const archived = item.isArchived === true || item.isActive === false;
         const itemCurr = String(item.currency || "GP").toUpperCase() === "UP" ? "UP" : "GP";
-        return `<div class="admin-gift-product-row" role="option">
+        return `<div class="admin-gift-product-row" role="option"${gloLookProps(item)}>
           <div>
-            <strong>${escapeHtml(item.title || "İsimsiz ürün")}</strong>
+            <strong>${escapeHtml(item.title || "İsimsiz ürün")}</strong>${gloLookBadges(item)}
             <div class="muted">${stock} adet stok · ${archived ? "Mağazada değil / arşiv" : "Mağazada"} · ${escapeHtml(formatPriceByCurrency(item.priceGp || 0, itemCurr))}</div>
           </div>
           <button class="btn" type="button" data-admin-gift-product="${escapeHtml(item.id)}" ${stock < 1 ? "disabled" : ""}>🎁 ${stock > 0 ? `Stok kadar ver (${stock})` : "Stok yok"}</button>
@@ -5408,6 +5431,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             actionValue: product.actionValue || "Ürün başarıyla kullanıldı!",
             rewardFileDataUrl: product.rewardFileDataUrl || "",
             rewardFileName: product.rewardFileName || "",
+            ...gloLookCopy(product),
             adminGranted: true,
             adminGrantedBy: currentUser,
             acquiredAt: serverTimestamp(),
@@ -6008,6 +6032,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           if(generation!==quotaSession)return;
           clearTimeout(quotaBalanceTimer);
           const data = snap.exists() ? (snap.data() || {}) : {};
+          const oldGp = currentGp, oldUp = currentUp;
           currentGp = normalizeGpNumber(data.gp, 0);
           currentUp = normalizeGpNumber(data.up, 0);
           gloBalanceObserved(data);
@@ -6028,7 +6053,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           unlockedModels = Array.isArray(data.unlockedModels) ? data.unlockedModels : [];
           updateGpPill();
           updateComposerState();
-          renderTradeRoom();
+          if (oldGp !== currentGp || oldUp !== currentUp) renderTradeRoom();
           renderModelPickerModal();
         },err=>{
           if(generation!==quotaSession||isAdmin)return;
@@ -6147,7 +6172,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gpMarketMsg.style.color = ok ? "#86efac" : (message ? "#ffb4b4" : "var(--muted)");
     }
 
-    function renderGpPlayerMarket() {
+    function renderGpPlayerMarket(renderListings = true) {
       if (gpMarketItemSelect) {
         const previous = gpMarketItemSelect.value;
         const sellable = userInventory.filter((item) => item.marketListed !== true);
@@ -6160,7 +6185,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (previous && sellable.some((item) => item.id === previous)) gpMarketItemSelect.value = previous;
         if (gpMarketListBtn) gpMarketListBtn.disabled = !sellable.length || !currentUser || isAdmin;
       }
-      if (!gpPlayerMarketList) return;
+      if (!renderListings || !gpPlayerMarketList) return;
       if (!gpMarketListings.length) {
         gpPlayerMarketList.innerHTML = `<div class="empty" style="padding:20px; grid-column:1/-1;">Şu anda satışta eşya yok. Envanterinden ilk ilanı sen koyabilirsin.</div>`;
         return;
@@ -6174,9 +6199,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const listCurr = String(listing.currency || "GP").toUpperCase() === "UP" ? "UP" : "GP";
         const validPrice = Number.isSafeInteger(price) && price >= 1 && price <= 500000;
         return `
-          <article class="gp-product-card gp-market-card">
+          <article class="gp-product-card gp-market-card"${gloLookProps(listing,"market")}>
             <div class="gp-product-body">
-              <div class="gp-product-title">🪙 ${escapeHtml(title)}</div>
+              <div class="gp-product-title">🪙 ${escapeHtml(title)}</div>${gloLookBadges(listing,"market")}
               <div class="gp-price-row">
                 <span class="gp-price" style="${listCurr === "UP" ? "color:#fde047;" : ""}">${formatPriceByCurrency(price, listCurr)}</span>
                 <span class="gp-badge ${listCurr === "UP" ? "up-badge" : "val"}">${listCurr === "UP" ? "💎 UP İlanı" : "Oyuncu ilanı"}</span>
@@ -6235,6 +6260,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             itemId,
             seller,
             sellerKey,
+            productId:liveItem.productId || "",
+            ...gloLookCopy(liveItem,"market"),
             title: String(liveItem.title || "Eşya").slice(0, 120),
             priceGp,
             currency: listCurr,
@@ -6350,7 +6377,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const invBox = document.getElementById("myInventoryList");
       const tradeSelectBox = null;
       if (!invBox) return;
-      renderGpPlayerMarket();
+      renderGpPlayerMarket(false);
 
       if (!userInventory.length) {
         invBox.innerHTML = `<div class="empty" style="padding:18px;">Envanterin henüz boş.</div>`;
@@ -6405,13 +6432,14 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const isBox = item.itemCategory === "box" || item.actionType === "box";
         const saleCurr = getItemCurrency(item);
         return `
-          <article class="gp-product-card">
+          <article class="gp-product-card"${gloLookProps(item,"inventory")}>
             ${item.imageDataUrl ? `<div class="gp-product-image-wrap"><img class="gp-product-image" src="${escapeHtml(item.imageDataUrl)}" alt="${escapeHtml(item.title)}" /></div>` : ""}
             <div class="gp-product-body">
               <div class="gp-product-title" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <span>${isBox ? "🎁" : "🎒"} ${escapeHtml(item.title || "Eşya")}</span>
                 ${count > 1 ? `<span class="gp-badge box-badge">x${count} Adet</span>` : ""}
               </div>
+              ${gloLookBadges(item,"inventory")}
               <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
                 <span class="gp-badge val">🏷️ Fiyat: ${formatPriceByCurrency(saleVal, saleCurr)}</span>
                 <span class="muted">${isBox ? "Kutu" : (item.consumeOnUse !== false ? "Tek Kullanımlık" : "Kalıcı")}</span>
@@ -6495,6 +6523,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
               priceGp: chosenReward.tradeValueGp || 150,
               basePriceGp: chosenReward.tradeValueGp || 150,
               imageDataUrl: item.imageDataUrl || "",
+              ...gloLookCopy(item,"inventory"),
               consumeOnUse: true,
               actionType: "code",
               actionValue: chosenReward.rewardText || chosenReward.title,
@@ -6749,7 +6778,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         tradeDraftGp = mine.gp;
         tradeDraftUp = mine.up;
         tradeDraftItems = mine.items.map((item) => item.id);
-        gloTradeDraft = { ...mine.materials };
+        gloResetTradePicks(mine.materials);
       } else {
         activeTradeRoomData = trade;
       }
@@ -6758,6 +6787,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         document.getElementById("tradeRoomOverlay")?.classList.remove("hidden");
         document.getElementById("tradeRoomOverlay")?.setAttribute("aria-hidden", "false");
         void gloOpenTradeCatalog();
+        void gloLoadLooks();
       }
       renderTradeRoom();
 
@@ -6875,8 +6905,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const saleV = getItemSaleValue(item);
           const itemCurr = getItemCurrency(item);
           return `
-          <div class="trade-room-item">
-            <label><input type="checkbox" data-trade-room-item="${escapeHtml(item.id)}" ${tradeDraftItems.includes(item.id) ? "checked" : ""} ${myOffer.confirmed ? "disabled" : ""}/><strong>${escapeHtml(item.title || "Eşya")}</strong></label>
+          <div class="trade-room-item"${gloLookProps(item,"trade")}>
+            <label><input type="checkbox" data-trade-room-item="${escapeHtml(item.id)}" ${tradeDraftItems.includes(item.id) ? "checked" : ""} ${myOffer.confirmed ? "disabled" : ""}/><strong>${escapeHtml(item.title || "Eşya")}</strong></label>${gloLookBadges(item,"trade")}
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <span class="gp-badge ${itemCurr === "UP" ? "up-badge" : "val"}">${itemCurr === "UP" ? "💎 " : ""}${formatPriceByCurrency(saleV, itemCurr)}</span>
             </div>
@@ -6895,8 +6925,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const saleV = item.salePriceGp !== undefined ? item.salePriceGp : (item.priceGp || 0);
         const itemCurr = getItemCurrency(item);
         return `
-        <div class="trade-room-item">
-          <strong>🎒 ${escapeHtml(item.title || "Eşya")}</strong>
+        <div class="trade-room-item"${gloLookProps(item,"trade")}>
+          <strong>🎒 ${escapeHtml(item.title || "Eşya")}</strong>${gloLookBadges(item,"trade")}
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
             <span class="gp-badge ${itemCurr === "UP" ? "up-badge" : "val"}">${itemCurr === "UP" ? "💎 " : ""}${formatPriceByCurrency(saleV, itemCurr)}</span>
           </div>
@@ -6940,101 +6970,77 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }, 350);
     }
 
-    async function saveTradeDraft() {
-      if (!activeTradeRoomId || !activeTradeRoomData || !currentUser) return false;
-      const roomAtStart = activeTradeRoomId, generation = gloViewGeneration;
+    function gloOfferSignature(offer) {
+      return JSON.stringify([offer.gp,offer.up,offer.items.map(item => item.id).sort(),gloSignature(offer.materials)]);
+    }
+    async function saveTradeDraft(confirm = false) {
+      const tradeId = activeTradeRoomId, user = currentUser, generation = gloViewGeneration;
+      if (!tradeId || !activeTradeRoomData || !user) return false;
+      const myKey = normalizeKey(user);
+      const otherKey = (activeTradeRoomData.fromKey || normalizeKey(activeTradeRoomData.fromUser)) === myKey
+        ? activeTradeRoomData.toKey || normalizeKey(activeTradeRoomData.toUser)
+        : activeTradeRoomData.fromKey || normalizeKey(activeTradeRoomData.fromUser);
+      const expectedOther = confirm ? gloOfferSignature(getTradeOffer(activeTradeRoomData,otherKey)) : "";
       if (tradeSaveInFlight) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        return roomAtStart === activeTradeRoomId && generation === gloViewGeneration ? saveTradeDraft() : false;
+        await new Promise(resolve => setTimeout(resolve,100));
+        if (generation !== gloViewGeneration || tradeId !== activeTradeRoomId) return false;
+        if (confirm && expectedOther !== gloOfferSignature(getTradeOffer(activeTradeRoomData,otherKey))) {
+          setTradeRoomNotice("Karşı tarafın teklifi değişti. Teklifi tekrar incele.");
+          return false;
+        }
+        return saveTradeDraft(confirm);
       }
       tradeSaveInFlight = true;
-      const tradeId = activeTradeRoomId;
-      const myKey = normalizeKey(currentUser);
       const wantedIds = [...new Set(tradeDraftItems)];
-      const materials = gloTradeQuantities(gloTradeDraft);
-      if (Object.entries(materials).some(([id,count]) => count > gloCount(gloMaterials()[id]))) {
-        setTradeRoomNotice("Malzeme miktarın değişti. Takas teklifini güncelle.");
-        tradeSaveInFlight = false;
-        return false;
-      }
-      const gpValue = Math.max(0, normalizeGpNumber(tradeDraftGp, 0));
-      const upValue = Math.max(0, normalizeGpNumber(tradeDraftUp, 0));
-      if (gpValue > currentGp) {
-        setTradeRoomNotice("Vereceğin GP mevcut bakiyenden fazla olamaz.");
-        tradeSaveInFlight = false;
-        return false;
-      }
-      if (upValue > currentUp) {
-        setTradeRoomNotice("Vereceğin UP mevcut bakiyenden fazla olamaz.");
-        tradeSaveInFlight = false;
-        return false;
-      }
+      const wanted = {gp:Math.max(0,normalizeGpNumber(tradeDraftGp,0)),up:Math.max(0,normalizeGpNumber(tradeDraftUp,0)),materials:gloTradeQuantities(gloTradeDraft),items:wantedIds.map(id => ({id}))};
+      const signature = gloOfferSignature(wanted);
       try {
         gloRequire(wantedIds.every(id => typeof id === "string" && id && !id.includes("/")),"Geçersiz eşya kimliği.");
-        await runTransaction(db, async (tx) => {
-          const ref = doc(db, "gpTrades", tradeId);
-          const snap = await tx.get(ref);
-          if (!snap.exists() || snap.data()?.status !== "negotiating") throw new Error("Takas odası artık aktif değil.");
-          const data = snap.data();
-          const fromKey = data.fromKey || normalizeKey(data.fromUser);
-          const toKey = data.toKey || normalizeKey(data.toUser);
-          if (myKey !== fromKey && myKey !== toKey) throw new Error("Bu takas odasına erişim yetkin yok.");
-          const offers = { ...(data.offers || {}) };
-          const oldOffer = offers[myKey] || { gp: 0, up: 0, items: [], confirmed: false };
-          const oldItems = getTradeOffer({offers},myKey).items;
-          const records = await Promise.all(wantedIds.map(id => tx.get(doc(db,"gpInventory",id))));
+        const checkFunds = data => {
+          gloRequire(wanted.gp <= gloWallet(data,"gp") && wanted.up <= gloWallet(data,"up"),"GP veya UP bakiyen teklif için yetersiz.");
+          gloRequire(Object.entries(wanted.materials).every(([id,count]) => count <= gloCount(gloMaterials(data)[id])),"Malzeme miktarın değişti. Teklifini güncelle.");
+        };
+        if (!confirm) checkFunds(gloAccount || {});
+        await runTransaction(db,async tx => {
+          const ref = doc(db,"gpTrades",tradeId), trade = (await tx.get(ref)).data();
+          gloRequire(trade?.status === "negotiating","Takas odası artık aktif değil.");
+          const from = trade.fromKey || normalizeKey(trade.fromUser), to = trade.toKey || normalizeKey(trade.toUser);
+          gloRequire(myKey === from || myKey === to,"Bu takasa katılamazsın.");
+          const old = getTradeOffer(trade,myKey), opponent = getTradeOffer(trade,myKey === from ? to : from);
+          const changed = signature !== gloOfferSignature(old);
+          if (confirm) gloRequire(expectedOther === gloOfferSignature(opponent),"Karşı tarafın teklifi değişti. Teklifi tekrar incele.");
+          if (!changed && (!confirm || old.confirmed)) return;
+          if (confirm) gloRequire(tradeOfferHasValue(wanted) || tradeOfferHasValue(opponent),"Onaylamadan önce en az bir tarafa ürün, malzeme, GP veya UP ekle.");
+          const previousItems = new Map(old.items.map(item => [item.id,item]));
+          // Taslakta yalnızca yeni eşyaları oku. Onay işlemi taslağı ve onayı tek yazmada kaydeder.
+          const reads = wantedIds.filter(id => confirm || !previousItems.has(id));
+          const [records,account] = await Promise.all([
+            Promise.all(reads.map(id => tx.get(doc(db,"gpInventory",id)))),
+            confirm && (wanted.gp || wanted.up || Object.keys(wanted.materials).length) ? tx.get(gloBalanceRef(user)) : null
+          ]);
           gloRequire(generation === gloViewGeneration && tradeId === activeTradeRoomId,"Takas odası değişti.");
-          const items = records.map(record => {
+          if (account) checkFunds(gloReadBalance(account));
+          for (const record of records) {
             const item = record.data();
             gloRequire(gloTradeItemEligible(item,myKey),`${item?.title || "Seçilen eşya"} takasa uygun değil. Tekliften çıkarıp yeniden dene.`);
-            return gloTradeItemPayload(item,record.id);
-          });
-          const oldSignature = JSON.stringify({ gp: Math.max(0, normalizeGpNumber(oldOffer.gp, 0)), up: Math.max(0, normalizeGpNumber(oldOffer.up, 0)), ids: oldItems.map((x) => x.id).sort(), materials:gloSignature(gloTradeQuantities(oldOffer.materials)) });
-          const newSignature = JSON.stringify({ gp: gpValue, up: upValue, ids: items.map((x) => x.id).sort(), materials:gloSignature(materials) });
-          if (oldSignature === newSignature) return;
-          for (const key of Object.keys(offers)) offers[key] = { ...offers[key], confirmed:false };
-          offers[myKey] = { gp: gpValue, up: upValue, items, materials, confirmed:false, updatedAtClient: Date.now() };
-          tx.update(ref, { offers, updatedAt: serverTimestamp(), updatedAtClient: Date.now() });
+            previousItems.set(record.id,gloTradeItemPayload(item,record.id));
+          }
+          const offers = { ...(trade.offers || {}) };
+          if (changed) for (const key of Object.keys(offers)) offers[key] = {...offers[key],confirmed:false};
+          offers[myKey] = {...wanted,items:wantedIds.map(id => previousItems.get(id)),confirmed:confirm,updatedAtClient:Date.now()};
+          tx.update(ref,{offers,updatedAt:serverTimestamp(),updatedAtClient:Date.now()});
         });
-        setTradeRoomNotice("✅ Teklifin kaydedildi ve rakibin ekranında canlı güncellendi.", true);
+        if (generation === gloViewGeneration && tradeId === activeTradeRoomId) setTradeRoomNotice(confirm ? "✅ Teklifin onaylandı." : "✅ Teklifin kaydedildi.",true);
         return true;
       } catch (err) {
-        setTradeRoomNotice(err?.message || "Teklif kaydedilemedi.");
+        if (generation === gloViewGeneration && tradeId === activeTradeRoomId) setTradeRoomNotice(err.message || "Teklif kaydedilemedi.");
         return false;
-      } finally {
-        tradeSaveInFlight = false;
-      }
+      } finally { tradeSaveInFlight = false; }
     }
-
     async function acceptLiveTradeOffer() {
       if (!activeTradeRoomId || !currentUser) return;
-      const tradeId = activeTradeRoomId;
-      const myKey = normalizeKey(currentUser);
       if (tradeDraftTimer) { clearTimeout(tradeDraftTimer); tradeDraftTimer = null; }
-      if (!await saveTradeDraft()) return;
-      try {
-        await runTransaction(db, async (tx) => {
-          const ref = doc(db, "gpTrades", tradeId);
-          const snap = await tx.get(ref);
-          if (!snap.exists() || snap.data()?.status !== "negotiating") throw new Error("Takas odası artık aktif değil.");
-          const data = snap.data();
-          const fromKey = data.fromKey || normalizeKey(data.fromUser);
-          const toKey = data.toKey || normalizeKey(data.toUser);
-          if (myKey !== fromKey && myKey !== toKey) throw new Error("Bu takasa katılamazsın.");
-          const offers = { ...(data.offers || {}) };
-          const mine = offers[myKey] || { gp: 0, up: 0, items: [], confirmed: false };
-          const otherKey = myKey === fromKey ? toKey : fromKey;
-          const opponent = offers[otherKey] || { gp: 0, up: 0, items: [], confirmed: false };
-          if (!tradeOfferHasValue(mine) && !tradeOfferHasValue(opponent)) throw new Error("Onaylamadan önce en az bir tarafa ürün, malzeme, GP veya UP eklenmeli.");
-          if (normalizeGpNumber(mine.gp, 0) > currentGp) throw new Error("GP bakiyen değişmiş; teklif miktarını yeniden ayarla.");
-          if (normalizeGpNumber(mine.up, 0) > currentUp) throw new Error("UP bakiyen değişmiş; teklif miktarını yeniden ayarla.");
-          offers[myKey] = { ...mine, confirmed: true, updatedAtClient: Date.now() };
-          tx.update(ref, { offers, updatedAt: serverTimestamp(), updatedAtClient: Date.now() });
-        });
-        setTradeRoomNotice("✅ Teklifin onaylandı. Takasın bitmesi için rakibin de onaylamalı.", true);
-      } catch (err) {
-        setTradeRoomNotice(err?.message || "Teklif onaylanamadı.");
-      }
+      await saveTradeDraft(true);
     }
 
     async function finalizeLiveTrade(tradeId) {
@@ -7254,12 +7260,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const currentStock = gloStock(item);
 
         return `
-          <article class="gp-product-card" style="${isBox ? "border-color:rgba(245,158,11,.35);" : ""}">
+          <article class="gp-product-card"${gloLookProps(item)} style="${isBox ? "border-color:rgba(245,158,11,.35);" : ""}">
             <div class="gp-product-image-wrap">
               ${hasImage ? `<img class="gp-product-image" src="${escapeHtml(item.imageDataUrl)}" alt="${escapeHtml(item.title || 'Ürün')}" />` : `<div class="glo-placeholder" aria-hidden="true">${isBox ? "🎁" : "◇"}</div>`}
             </div>
             <div class="gp-product-body">
               <div class="gp-product-title">${isBox ? "🎁 " : "🛍️ "}${escapeHtml(item.title || 'Başlıksız ürün')}</div>
+              ${gloLookBadges(item)}
               <div class="gp-product-desc">${escapeHtml(shortDesc)}</div>
               <div class="gp-product-desc" style="font-weight:bold; color:var(--text); min-height:auto; margin-top:2px;">
                 Stok: ${currentStock} ${item.isInventoryItem || isBox ? '· <span style="color:#6ea8fe;">🎒 Envanter</span>' : ''}
@@ -7302,9 +7309,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const finalPrice = item.discounted ? Math.max(0, normalizeGpNumber(item.discountPriceGp, basePrice)) : basePrice;
         const currentStock = item.stock !== undefined ? item.stock : 5;
         return `
-          <div class="gp-row" style="${(item.isArchived === true || item.isActive === false) ? 'opacity:.72;border-style:dashed;' : ''}">
+          <div class="gp-row"${gloLookProps(item)} style="${(item.isArchived === true || item.isActive === false) ? 'opacity:.72;border-style:dashed;' : ''}">
             <div>
-              <strong>${isBox ? '🎁 [KUTU]' : '🛍️ [ÜRÜN]'} ${escapeHtml(item.title || 'Ürün')} ${item.isInventoryItem || isBox ? '🎒' : ''}</strong>
+              <strong>${isBox ? '🎁 [KUTU]' : '🛍️ [ÜRÜN]'} ${escapeHtml(item.title || 'Ürün')} ${item.isInventoryItem || isBox ? '🎒' : ''}</strong>${gloLookBadges(item)}
               <div class="muted">Satış: ${escapeHtml(formatPriceByCurrency(finalPrice, currency))} | Stok: ${currentStock} ${(item.isArchived === true || item.isActive === false) ? '· Mağazadan kaldırıldı (arşivde)' : ''}</div>
             </div>
             <div class="gp-toolbar">
@@ -7381,6 +7388,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gpModalTitle.textContent = `${isBox ? "🎁 " : "🛍️ "}${item.title || 'Ürün'}`;
       gpModalDesc.textContent = item.description || 'Açıklama yok.';
       gloProductImage(item.imageDataUrl,isBox ? "🎁" : "◇");
+      gloEl("gloModalLook").innerHTML = gloLookBadges(item);
       const basePrice = normalizeGpNumber(item.priceGp, 0);
       const finalPrice = item.discounted ? Math.max(0, normalizeGpNumber(item.discountPriceGp, basePrice)) : basePrice;
       const currentStock = gloStock(item);
@@ -7401,6 +7409,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gpModal.classList.add('hidden');
       gloProductImage(null);
       gloCurrentEquipment = null;
+      gloEl("gloModalLook").replaceChildren();
       currentGpProduct = null;
     }
 
@@ -7813,6 +7822,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         updateGpBonusText();
         if (granted > 0) setGpUserMsg(`🎁 Günlük bonus alındı: +${granted} GP${plusActive || proActive || ultraActive ? " (üyelik bonusları dahil)" : ""}!`, true);
         else setGpUserMsg("✅ Bugünün günlük GP bonusunu zaten aldın.", true);
+        return true;
       } catch (err) {
         setGpUserMsg(`Günlük bonus alınamadı: ${err?.message || "Firebase bağlantısı veya izinleri kontrol et."}`, false);
       } finally {
@@ -7882,7 +7892,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       listenGpProducts();
       listenInventoryAndTrades();
       listenGpPlayerMarket();
-      if (isAdmin) {
+      if (isAdmin && !("IntersectionObserver" in window)) {
         listenGpAdminUsers();
         listenGpAdminCodes();
       }
@@ -7896,7 +7906,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       updateGpBonusText();
       startGpPanelListeners();
       if (activeStoreTab === "equipment") void gloLoadStoreEquipment();
-      await claimDailyBonuses();
+      void gloLoadLooks();
+      await gloAutoClaimBonus();
     }
 
     function setGpPanelOpen(open) {
@@ -10584,7 +10595,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           tiers.forEach((tier,i)=>tx.set(tierRefs[i],{username,usernameKey:normalizeKey(username),[`${tier}Until`]:until,isActive:true,updatedAt:serverTimestamp()}));
           catalog.docs.forEach(d=>{
             const p=d.data(), base=normalizeGpNumber(p.priceGp,0), box=p.itemCategory==="box";
-            tx.set(doc(collection(db,"gpInventory")),{owner:username,ownerKey:normalizeKey(username),productId:d.id,title:p.title||"Eşya",itemCategory:box?"box":"product",currency:String(p.currency||"GP").toUpperCase()==="UP"?"UP":"GP",priceGp:p.discounted?Math.max(0,normalizeGpNumber(p.discountPriceGp,base)):base,basePriceGp:base,boxRewards:p.boxRewards||"",imageDataUrl:p.imageDataUrl||"",consumeOnUse:p.consumeOnUse!==false,actionType:box?"box":(p.actionType||"text"),actionValue:p.actionValue||"Ürün başarıyla kullanıldı!",rewardFileDataUrl:p.rewardFileDataUrl||"",rewardFileName:p.rewardFileName||"",adminGranted:true,adminGrantedBy:currentUser,acquiredAt:serverTimestamp(),acquiredAtClient:serverMs});
+            tx.set(doc(collection(db,"gpInventory")),{owner:username,ownerKey:normalizeKey(username),productId:d.id,title:p.title||"Eşya",itemCategory:box?"box":"product",currency:String(p.currency||"GP").toUpperCase()==="UP"?"UP":"GP",priceGp:p.discounted?Math.max(0,normalizeGpNumber(p.discountPriceGp,base)):base,basePriceGp:base,boxRewards:p.boxRewards||"",imageDataUrl:p.imageDataUrl||"",consumeOnUse:p.consumeOnUse!==false,actionType:box?"box":(p.actionType||"text"),actionValue:p.actionValue||"Ürün başarıyla kullanıldı!",rewardFileDataUrl:p.rewardFileDataUrl||"",rewardFileName:p.rewardFileName||"",...gloLookCopy(p),adminGranted:true,adminGrantedBy:currentUser,acquiredAt:serverTimestamp(),acquiredAtClient:serverMs});
           });
         });
         nameEl.value="";passEl.value="";msg.textContent=`OP hesap oluşturuldu · ${catalog.size} ürün · 365 gün Tickets.`;
@@ -10647,10 +10658,15 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     const gloCollections = { products:"gpProducts", materials:"gloMaterials", recipes:"gloRecipes", equipment:"gloEquipment" };
     const gloCatalogs = new Map();
     const gloFetches = new Map();
+    const gloCatalogTtl = 180000;
     const gloUploads = new Map();
     const gloBusy = new Set();
     let gloAccount = null;
     let gloConfig = {};
+    let gloConfigSeen = false;
+    let gloAutoBonusKey = "";
+    let gloAutoBonusAt = 0;
+    let gloAutoBonusTask = null;
     let gloSelection = {};
     let gloNoteTimer = null;
     let gloNoteSession = "";
@@ -10744,12 +10760,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       clearTimeout(gloNoteTimer);
       gloAccount = null;
       gloConfig = {};
+      gloConfigSeen = false;
+      gloAutoBonusKey = "";
+      gloAutoBonusAt = 0;
+      gloAutoBonusTask = null;
       gloSelection = {};
       gloNoteSession = "";
       gloNoteSessionPaid = false;
       gloNoteSessionChecked = false;
       gloCurrentEquipment = null;
-      gloTradeDraft = {};
+      gloResetTradePicks();
       gloGearMissingReads.clear();
       gloGearUnavailable.clear();
       gloGearPurchase = "";
@@ -10763,6 +10783,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloStoreHasMore = false;
       gloStorePaging = false;
       gloStoreOlder.clear();
+      gloSetLookMap({});
+      gloLookLoadedAt = 0;
+      gloLookRequest = null;
       gloCatalogs.clear();
       gloFetches.clear();
       gloUploads.clear();
@@ -10775,9 +10798,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloCatalog(kind) { return gloCatalogs.get(kind)?.items || []; }
     function gloFind(kind, id) { return gloCatalog(kind).find(row => row.id === id); }
+    function gloCatalogFresh(kind) { const entry = gloCatalogs.get(kind); return !!entry && Date.now() - entry.time < gloCatalogTtl; }
     async function gloLoad(kind, refresh = false) {
       const cached = gloCatalogs.get(kind);
-      if (!refresh && cached && Date.now() - cached.time < 60000) return cached.items;
+      // Katalogları panel açılışları arasında paylaş, eşzamanlı okumaları birleştir.
+      if (!refresh && gloCatalogFresh(kind)) return cached.items;
       if (gloFetches.has(kind)) return gloFetches.get(kind);
       const generation = gloViewGeneration;
       const task = getDocs(collection(db, gloCollections[kind])).then(snap => {
@@ -10838,24 +10863,28 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         imageDataUrl:product.imageDataUrl || "", boxRewards:product.boxRewards || "", consumeOnUse:product.consumeOnUse !== false,
         actionType:box ? "box" : (product.actionType || "text"), actionValue:product.actionValue || "Ürün başarıyla kullanıldı!",
         rewardFileDataUrl:product.rewardFileDataUrl || "", rewardFileName:product.rewardFileName || "",
+        ...gloLookCopy(product),
         acquiredAt:serverTimestamp(), acquiredAtClient:Date.now()
       };
     }
     function gloStock(product) { return product.stock === undefined ? 5 : Math.max(0, normalizeGpNumber(product.stock, 0)); }
     function gloBalanceObserved(data) {
-      const previousPrice = JSON.stringify(gloGearActiveRules());
-      const oldOwned = JSON.stringify(gloOwned());
-      const tradeMaterialsChanged = JSON.stringify(gloMaterials()) !== JSON.stringify(gloMaterials(data));
+      const previous = gloAccount;
+      const ownedChanged = JSON.stringify(gloOwned(previous)) !== JSON.stringify(gloOwned(data));
+      const wornChanged = JSON.stringify(gloWorn(previous)) !== JSON.stringify(gloWorn(data));
+      const materialsChanged = JSON.stringify(gloMaterials(previous)) !== JSON.stringify(gloMaterials(data));
       gloAccount = data;
-      if (gpPanelOpen && (previousPrice !== JSON.stringify(gloGearActiveRules()) || oldOwned !== JSON.stringify(gloOwned()))) renderGpProducts();
-      if (oldOwned !== JSON.stringify(gloOwned()) || gloWorn().some(id => !gloFind("equipment",id) && !gloGearMissingReads.has(id))) void gloGearSyncOwned();
-      gloGearUsageTheme();
-      gloRenderUser();
-      if (tradeRoomVisible && tradeMaterialsChanged) gloRenderTradeMaterials();
+      if (gpPanelOpen && (wornChanged || ownedChanged && activeStoreTab === "equipment")) renderGpProducts();
+      if (ownedChanged || wornChanged) void gloGearSyncOwned();
+      if (wornChanged) gloGearUsageTheme();
+      const changed = !previous || materialsChanged || wornChanged || ownedChanged || ["gp","up","bankGp","bankUp","gloFactoryLevel","gloNoteUntil"].some(key => previous[key] !== data[key] && (key !== "gloNoteUntil" || gloNoteUntil(previous) !== gloNoteUntil(data)));
+      if (changed) gloRenderUser();
+      if (tradeRoomVisible && materialsChanged) gloRenderTradeMaterials();
     }
     function gloConfigObserved(data) {
       const previous = JSON.stringify(gloConfig);
       gloConfig = gloObject(data);
+      if (!gloConfigSeen) { gloConfigSeen = true; void gloGearSyncOwned(); }
       if (previous === JSON.stringify(gloConfig)) return;
       if (gpPanelOpen) renderGpProducts();
       gloGearUsageTheme();
@@ -10888,12 +10917,134 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2,"0")).join("");
     }
     function gloField(form, key) { return form.elements.namedItem(key); }
+    async function gloAutoClaimBonus() {
+      if (!currentUser || isAdmin) return;
+      const generation = gloViewGeneration;
+      const date = new Date(quotaClockNow()).toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"});
+      const key = `${date}:${isApexActive()}:${hasUltraAccess()}:${isPlusActive(currentPlus)}:${isProActive(currentPro)}`;
+      if (gloAutoBonusKey === key && Date.now() - gloAutoBonusAt < 180000) return;
+      if (gloAutoBonusTask) return gloAutoBonusTask;
+      // Mağaza tekrar açıldığında aynı gün ve üyelik durumu için ödül belgesini yeniden okuma.
+      const task = claimDailyBonuses().then(ok => {
+        if (ok && generation === gloViewGeneration) { gloAutoBonusKey = key; gloAutoBonusAt = Date.now(); }
+      })
+        .finally(() => { if (gloAutoBonusTask === task) gloAutoBonusTask = null; });
+      gloAutoBonusTask = task;
+      return task;
+    }
+
+    const gloLookFields = ["badge","badgeText","effect","glow","frame","label","limited","specialStyle","shine","inventoryStyle","tradeStyle"];
+    const gloBadgeNames = { limited:"LIMITED",exclusive:"EXCLUSIVE",new:"YENİ",event:"ETKİNLİK",special:"ÖZEL",apex:"APEX" };
+    const gloLookFrames = ["neon","gold","purple","ice"];
+    const gloLookStyles = ["collector","apex",...gloLookFrames];
+    const gloLookExamples = { badge:"limited, event",badgeText:"Gece Serisi",effect:"aura",glow:"purple",frame:"gold",label:"KOLEKSİYON",limited:true,specialStyle:"collector",shine:true,inventoryStyle:"purple",tradeStyle:"neon" };
+    const gloLookMapRef = doc(db,"settings","gloProductLooks");
+    let gloLookMap = {};
+    let gloLookByTitle = new Map();
+    let gloLookLoadedAt = 0;
+    let gloLookRequest = null;
+
+    function gloLookEnum(value, options, key) {
+      if (value === "" || value == null || value === false) return "";
+      const tag = gloKey(value);
+      gloRequire(options.includes(tag),`${key}: ${options.join(", ")}. Boş değer efekti kaldırır.`);
+      return tag;
+    }
+    function gloLookInput(row, previous) {
+      if (!gloLookFields.some(field => Object.hasOwn(row,field))) return {};
+      const next = { ...gloObject(previous) };
+      for (const field of gloLookFields) {
+        if (!Object.hasOwn(row,field)) continue;
+        const raw = row[field];
+        let value;
+        if (field === "badge") {
+          const tags = raw == null ? [] : Array.isArray(raw) ? raw : gloText(raw,"Rozet",150).split(/[,|]/);
+          value = [...new Set(tags.map(gloKey).filter(Boolean))];
+          gloRequire(value.every(tag => Object.hasOwn(gloBadgeNames,tag)),"badge: limited, exclusive, new, event, special veya apex. Özel yazı için badgeText kullan.");
+          if (!value.length) value = "";
+        } else if (["badgeText","label"].includes(field)) value = gloText(raw,field,24);
+        else if (["limited","shine"].includes(field)) value = gloBool(raw ?? "",field,false);
+        else if (field === "glow") {
+          const tag = gloKey(raw);
+          value = ["true","1","evet","aktif"].includes(tag) ? "ice" : ["false","0","hayir","pasif"].includes(tag) ? "" : gloLookEnum(raw,gloLookFrames,field);
+        } else if (field === "effect") value = gloLookEnum(raw,["glow","aura","shine","pulse"],field);
+        else value = gloLookEnum(raw,field === "frame" ? gloLookFrames : gloLookStyles,field);
+        if (value) next[field] = value;
+        else delete next[field];
+      }
+      return { gloVisual:next };
+    }
+    function gloProductLookEntry(item) { return [item.title || "",gloObject(item.gloVisual)]; }
+    function gloSetLookMap(entries) {
+      gloLookMap = entries;
+      gloLookByTitle = new Map();
+      for (const [title,look] of Object.values(entries)) {
+        const key = gloKey(title);
+        gloLookByTitle.set(key,gloLookByTitle.has(key) ? null : look);
+      }
+    }
+    function gloLookWrite(tx,snap,entries) {
+      if (!Object.keys(entries).length) return;
+      const record = { ...gloObject(snap.data()?.entries),...entries };
+      gloRequire(new TextEncoder().encode(JSON.stringify(record)).length < 850000,"Görünüm kataloğu Firestore belge boyutu sınırına ulaştı.");
+      tx.set(gloLookMapRef,{ entries },{merge:true});
+    }
+    async function gloLoadLooks() {
+      if (!currentUser || (!gpPanelOpen && !tradeRoomVisible) || Date.now() - gloLookLoadedAt < 180000) return;
+      if (gloLookRequest) return gloLookRequest;
+      const generation = gloViewGeneration;
+      const task = getDoc(gloLookMapRef).then(snap => {
+        if (generation !== gloViewGeneration) return;
+        gloLookLoadedAt = Date.now();
+        const next = gloObject(snap.data()?.entries);
+        if (JSON.stringify(next) === JSON.stringify(gloLookMap)) return;
+        gloSetLookMap(next);
+        if (gpPanelOpen) { renderInventoryAndTradeSelection(); renderGpPlayerMarket(); }
+        else if (tradeRoomVisible) renderTradeRoom();
+      }).catch(() => {
+        if (generation === gloViewGeneration) gloLookLoadedAt = Date.now() - 150000;
+      }).finally(() => { if (gloLookRequest === task) gloLookRequest = null; });
+      gloLookRequest = task;
+      return task;
+    }
+    function gloVisual(item,surface = "") {
+      if (!item) return {};
+      if (item.productId) {
+        if (Object.hasOwn(gloLookMap,item.productId)) return gloObject(gloLookMap[item.productId][1]);
+        const source = gpProducts.find(product => product.id === item.productId) || gloStoreOlder.get(item.productId) || gloRecipeProductCache.get(item.productId)?.product;
+        return gloObject(source?.gloVisual ?? item.gloVisual);
+      }
+      if (surface === "market" && item.itemId && !item.gloVisual) {
+        return gloObject(gloLookByTitle.get(gloKey(item.title)));
+      }
+      return gloObject(item.gloVisual);
+    }
+    function gloLookProps(item,surface = "") {
+      const look = gloVisual(item,surface);
+      const local = surface === "inventory" ? look.inventoryStyle : surface === "trade" ? look.tradeStyle : "";
+      const style = local || look.specialStyle;
+      const frame = gloLookFrames.includes(local) ? local : look.frame || (gloLookFrames.includes(style) ? style : "");
+      const glow = look.glow || (["glow","aura"].includes(look.effect) ? "ice" : "");
+      return [["frame",frame],["style",style],["glow",glow],["effect",look.effect],["shine",look.shine || look.effect === "shine" ? "true" : ""]]
+        .filter(([,value]) => value).map(([key,value]) => ` data-look-${key}="${escapeHtml(value)}"`).join("");
+    }
+    function gloLookBadges(item,surface = "") {
+      const look = gloVisual(item,surface);
+      const tags = [...new Set([...(look.limited ? ["limited"] : []),...(Array.isArray(look.badge) ? look.badge : [])])].filter(tag => Object.hasOwn(gloBadgeNames,tag));
+      const chips = tags.map(tag => `<span class="glo-look-badge" data-tag="${tag}">${gloBadgeNames[tag]}</span>`);
+      for (const value of [look.badgeText,look.label]) if (value) chips.push(`<span class="glo-look-badge">${escapeHtml(value)}</span>`);
+      return chips.length ? `<span class="glo-look-badges">${chips.join("")}</span>` : "";
+    }
+    function gloLookCopy(item,surface = "") {
+      const look = gloVisual(item,surface);
+      return Object.keys(look).length ? {gloVisual:look} : {};
+    }
 
     const gloImportLabels = { products:"ürün", materials:"malzeme", equipment:"ekipman" };
     const gloSamples = {
-      products:[{ title:"Kristal Kart", description:"Envanter kartı", category:"product", currency:"GP", gpPrice:500, upPrice:2, stock:12, discounted:false, discountPrice:450, active:true, image:"", craftable:false, inventory:true, consumeOnUse:true, actionType:"text", actionValue:"Kristal Kart kullanıldı." }],
-      materials:[{ title:"Kristal", rarity:"rare" }, { title:"Kara Çekirdek", rarity:"apex" }],
-      equipment:[{ title:"Atölye Vizörü", description:"Üretim ücretini azaltır.", icon:"◈", rarity:"epic", currency:"GP", price:800, stock:14, active:true, benefit:"factoryDiscount", amount:15 }]
+      products:[{ title:"Kristal Kart", description:"Envanter kartı", category:"product", currency:"GP", gpPrice:500, stock:12, inventory:true },{ title:"Gece Kartı",gpPrice:750,stock:4,...gloLookExamples },{ title:"Arşiv Rozeti",gpPrice:450,stock:0,archived:true,badge:"apex",label:"ARŞİV",frame:"gold" }],
+      materials:[{ title:"Kristal", rarity:"rare",frame:"gold",shine:true }, { title:"Kara Çekirdek", rarity:"apex",badge:"exclusive",glow:"purple" }],
+      equipment:[{ title:"Atölye Vizörü", description:"Üretim ücretini azaltır.", icon:"◈", rarity:"epic", currency:"GP", price:800, stock:14, active:true, benefit:"factoryDiscount", amount:15,effect:"glow",frame:"neon",badge:"new" }]
     };
     function gloBool(value, label, fallback) {
       if (value === undefined || value === "") return fallback;
@@ -10921,24 +11072,25 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloNormalizeImport(kind, row) {
       const title = gloText(row.title ?? row.name, "Ad", 80, true);
+      const visual = gloLookInput(row);
       if (kind === "materials") {
-        gloCheckKeys(row,["title","name","rarity"]);
-        return { title, rarity:gloParseRarity(row.rarity) };
+        gloCheckKeys(row,["title","name","rarity",...gloLookFields]);
+        return { title, rarity:gloParseRarity(row.rarity),...visual };
       }
       const description = gloText(row.description, "Açıklama", 700);
       const currency = gloCurrency(row.currency);
       const stock = gloInt(row.stock ?? 5, "Stok", 0, 1000000000);
       if (kind === "equipment") {
-        gloCheckKeys(row,["title","name","description","icon","rarity","currency","price","stock","active","benefit","amount","advantages"]);
+        gloCheckKeys(row,["title","name","description","icon","rarity","currency","price","stock","active","benefit","amount","advantages",...gloLookFields]);
         const benefit = row.benefit || "none";
         gloRequire(Object.hasOwn(gloBenefits, benefit), `Bilinmeyen avantaj: ${benefit}`);
         const amount = benefit === "equipmentCommand" ? 1 : benefit === "none" ? 0 : gloInt(row.amount, "Avantaj miktarı", 1, benefit === "quotaBonus" ? 1000000 : 100);
         if (row.amount !== undefined && ["equipmentCommand","none"].includes(benefit)) gloInt(row.amount, "Avantaj miktarı", 0, 1000000);
         let advantages;
         if (row.advantages !== undefined) advantages = gloGearCommandsFrom(typeof row.advantages === "string" ? JSON.parse(row.advantages) : row.advantages);
-        return { title, description, currency, stock, price:gloInt(row.price,"Fiyat",0,1000000000), icon:gloText(row.icon,"İkon",16) || "◇", rarity:gloParseRarity(row.rarity), active:gloBool(row.active,"Aktiflik",true), benefit, amount,...(advantages ? {advantages} : {}) };
+        return { title, description, currency, stock, price:gloInt(row.price,"Fiyat",0,1000000000), icon:gloText(row.icon,"İkon",16) || "◇", rarity:gloParseRarity(row.rarity), active:gloBool(row.active,"Aktiflik",true), benefit, amount,...(advantages ? {advantages} : {}),...visual };
       }
-      gloCheckKeys(row,["title","name","description","category","itemCategory","currency","stock","gpPrice","upPrice","priceGp","discounted","discountPrice","discountPriceGp","active","isActive","image","imageUrl","craftable","inventory","isInventoryItem","consumeOnUse","actionType","actionValue","boxRewards","rewardFileUrl","rewardFileName"]);
+      gloCheckKeys(row,["title","name","description","category","itemCategory","currency","stock","gpPrice","upPrice","priceGp","discounted","discountPrice","discountPriceGp","active","isActive","archived","isArchived","image","imageUrl","craftable","inventory","isInventoryItem","consumeOnUse","actionType","actionValue","boxRewards","rewardFileUrl","rewardFileName",...gloLookFields]);
       const category = gloKey(row.category ?? row.itemCategory ?? "product");
       gloRequire(["product","box","urun","kutu"].includes(category), "Kategori product (ürün) veya box (kutu) olmalı.");
       const itemCategory = ["box","kutu"].includes(category) ? "box" : "product";
@@ -10957,12 +11109,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return {
         title, description, itemCategory, currency, stock, priceGp, discounted, discountPriceGp:discounted ? discountPrice : priceGp,
         importGpPrice:gp, importUpPrice:up, imageDataUrl:gloHttps(gloText(row.image ?? row.imageUrl,"Görsel",2048)),
-        isActive:gloBool(row.active ?? row.isActive,"Satış durumu",true), isArchived:false,
+        isActive:gloBool(row.active ?? row.isActive,"Satış durumu",true), isArchived:gloBool(row.archived ?? row.isArchived,"Arşiv",false),
         craftable:gloBool(row.craftable,"Üretilebilirlik",false),
         isInventoryItem:itemCategory === "box" || gloBool(row.inventory ?? row.isInventoryItem,"Envanter",true),
         consumeOnUse:gloBool(row.consumeOnUse,"Kullanımda tüket",true), actionType,
         actionValue:gloText(row.actionValue,"Kullanım metni",3000), boxRewards:gloText(row.boxRewards,"Kutu ödülleri",8000),
-        ...(actionType === "file" ? { rewardFileDataUrl:file,rewardFileName:gloText(row.rewardFileName,"Ödül dosyası adı",120) || "Ödül dosyası" } : {})
+        ...(actionType === "file" ? { rewardFileDataUrl:file,rewardFileName:gloText(row.rewardFileName,"Ödül dosyası adı",120) || "Ödül dosyası" } : {}),...visual
       };
     }
     function gloParseUpload(source, kind, json, existing = null) {
@@ -11038,7 +11190,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const label = `${row.number}. ${escapeHtml(row.title || "Kayıt")}`;
         const selectable = update && !row.error && !row.outcome;
         const detail = row.error || row.outcome || (update ? Object.entries(row.data).map(([key,value]) => `${gloUpdateLabels[key] || key}: ${gloImportValue(row.before[key])} → ${gloImportValue(value)}`).join("\n") : gloPreviewDetail(kind,row.data));
-        return `<div>${selectable ? `<label><input type="checkbox" data-glo-import-row="${row.number}" ${row.selected ? "checked" : ""}> <strong>${label}</strong></label><small class="muted">${escapeHtml(row.id)}</small>` : `<strong>${label}</strong>`}<div class="muted" style="white-space:pre-line">${escapeHtml(detail)}</div></div>`;
+        return `<div${gloLookProps(row.data)}>${selectable ? `<label><input type="checkbox" data-glo-import-row="${row.number}" ${row.selected ? "checked" : ""}> <strong>${label}</strong></label><small class="muted">${escapeHtml(row.id)}</small>` : `<strong>${label}</strong>`}${gloLookBadges(row.data)}<div class="muted" style="white-space:pre-line">${escapeHtml(detail)}</div></div>`;
       }).join("");
       const apply = scope.querySelector("[data-glo-action='import']");
       apply.textContent = update ? "Seçilen kayıtları güncelle" : `Geçerli ${gloImportLabels[kind]} kayıtlarını ekle`;
@@ -11254,7 +11406,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const material = gloFind("materials",id), rarity = gloRarity(material?.rarity);
         const usable = gloMaterialAvailable(id);
         const canAdd = usable && !busy && total < fee.capacity && gloCount(gloSelection[id]) < amount;
-        return `<article class="glo-card" data-rarity="${rarity}"><span class="glo-glyph" aria-hidden="true">${gloRarities[rarity][1]}</span><strong>${escapeHtml(gloName(id))}</strong><small>${gloRarities[rarity][0]} · ${amount} adet${usable ? "" : " · Kullanılamıyor"}</small><button class="btn secondary" data-glo-action="addMaterial" data-id="${escapeHtml(id)}" type="button" ${canAdd ? "" : "disabled"}>Tezgâha ekle</button></article>`;
+        return `<article class="glo-card" data-rarity="${rarity}"${gloLookProps(material,"inventory")}><span class="glo-glyph" aria-hidden="true">${gloRarities[rarity][1]}</span><strong>${escapeHtml(gloName(id))}</strong>${gloLookBadges(material,"inventory")}<small>${gloRarities[rarity][0]} · ${amount} adet${usable ? "" : " · Kullanılamıyor"}</small><button class="btn secondary" data-glo-action="addMaterial" data-id="${escapeHtml(id)}" type="button" ${canAdd ? "" : "disabled"}>Tezgâha ekle</button></article>`;
       }).join("") || gloEmpty(!gloAccount ? "Malzeme envanteri yükleniyor…" : inventory.length ? "Aramaya uyan malzeme yok." : "Henüz üretim malzemen yok.");
       gloEl("gloFactorySelection").innerHTML = Object.entries(gloSelection).filter(([,amount]) => amount > 0).map(([id,amount]) => `<button type="button" class="btn secondary" data-glo-action="removeMaterial" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(gloName(id))} azalt" ${busy ? "disabled" : ""}>${escapeHtml(gloName(id))} ×${amount} −</button>`).join("") || `<span class="muted">Tezgâh boş.</span>`;
       const walletEnough = gloWallet(gloAccount,fee.currency.toLowerCase()) >= fee.price;
@@ -11270,7 +11422,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const status = productProblem || (issues.unavailable.length ? `Kullanılamıyor: ${issues.unavailable.map(gloName).join(", ")}` : issues.level ? `Fabrika seviyesi yetersiz (gereken: ${issues.needed})` : !walletEnough ? "Cüzdan bakiyesi yetersiz" : `${cost} ile üretilebilir`);
         summary = `${product?.title || match.title || "Ürün"} · ${status}`;
       }
-      gloEl("gloFactoryResult").textContent = summary;
+      gloEl("gloFactoryResult").innerHTML = match ? `<div class="glo-card"${gloLookProps(product)}>${escapeHtml(summary)}${gloLookBadges(product)}</div>` : escapeHtml(summary);
       gloEl("gloCraftBtn").disabled = !match || !!productProblem || !gloAccount || busy || issues?.level || !!issues?.unavailable.length || !!shortfall.length || !walletEnough;
       if (gloOpen("gloNotePanel")) gloRenderNote();
     }
@@ -11379,7 +11531,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if ((filter === "ready" && !ready) || (filter === "missing" && ready)) return "";
         const shortage = problems.missing.map(([id,amount]) => `${gloName(id)} ×${amount}`).join(", ");
         const notes = [shortage ? `Eksik: ${shortage}` : "Malzemeler yeterli",problems.unavailable.length ? `Kullanılamıyor: ${problems.unavailable.map(gloName).join(", ")}` : "",problems.level ? `Gereken fabrika seviyesi: ${problems.needed}` : "Seviye yeterli",problem].filter(Boolean).join(" · ");
-        return `<article class="glo-card"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(ingredients.map(([id,amount]) => `${gloName(id)} ×${amount}`).join(" · "))}</small><div class="muted">${escapeHtml(notes)}</div>${ready ? `<button class="btn secondary" data-glo-action="useRecipe" data-id="${escapeHtml(recipe.id)}" type="button">Tezgâha aktar</button>` : ""}</article>`;
+        return `<article class="glo-card"${gloLookProps(product)}><strong>${escapeHtml(title)}</strong>${gloLookBadges(product)}<small>${escapeHtml(ingredients.map(([id,amount]) => `${gloName(id)} ×${amount}`).join(" · "))}</small><div class="muted">${escapeHtml(notes)}</div>${ready ? `<button class="btn secondary" data-glo-action="useRecipe" data-id="${escapeHtml(recipe.id)}" type="button">Tezgâha aktar</button>` : ""}</article>`;
       }).join("");
       gloEl("gloNoteCards").innerHTML = cards || gloEmpty(gloCatalogs.has("recipes") ? "Gösterilecek tarif yok." : "Tarifler yükleniyor…");
     }
@@ -11425,9 +11577,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (benefit?.endsWith("Discount")) return `${label} %${amount}`;
       return label;
     }
-    function gloGearCard(item, detail, buttons) {
+    function gloGearCard(item, detail, buttons, surface = "") {
       const rarity = gloRarity(item.rarity);
-      return `<article class="glo-card" data-rarity="${rarity}" data-gear-theme="${escapeHtml(gloGearTheme(item))}"><span class="glo-glyph" aria-hidden="true">${escapeHtml(item.icon || "◇")}</span><strong>${escapeHtml(item.title || "Ekipman")}</strong><small>${gloRarities[rarity][0]}</small>${item.description ? `<p class="muted">${escapeHtml(item.description)}</p>` : ""}${gloGearRuleList(item)}${detail}${buttons}</article>`;
+      return `<article class="glo-card" data-rarity="${rarity}" data-gear-theme="${escapeHtml(gloGearTheme(item))}"${gloLookProps(item,surface)}><span class="glo-glyph" aria-hidden="true">${escapeHtml(item.icon || "◇")}</span><strong>${escapeHtml(item.title || "Ekipman")}</strong>${gloLookBadges(item,surface)}<small>${gloRarities[rarity][0]}</small>${item.description ? `<p class="muted">${escapeHtml(item.description)}</p>` : ""}${gloGearRuleList(item)}${detail}${buttons}</article>`;
     }
     function gloRenderEquipment() {
       const limit = gloSlotLimit(), worn = gloWorn(), active = gloEffectiveLoadout();
@@ -11445,7 +11597,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const equipped = worn.includes(item.id), online = item.active && active.includes(item.id);
         const state = item.missing ? "Katalog kaydı bulunamadı" : item.archived ? "Arşivde · Kullanılamıyor" : !item.active ? "Pasif · Kullanılamıyor" : online ? "Kuşanıldı" : equipped ? "Beklemede · Yuva sınırı" : active.length >= limit ? "Boş ekipman yuvası yok" : "Envanterinde";
         const canEquip = item.active && active.length < limit;
-        return gloGearCard(item,`<small>${state}</small>`,`<button type="button" class="btn" data-glo-action="loadout" data-id="${escapeHtml(item.id)}" data-wear="${!equipped}" ${busy || (!equipped && !canEquip) ? "disabled" : ""}>${equipped ? "Ekipmanı Çıkar" : "Ekipmanı Kuşan"}</button><button type="button" class="btn secondary" data-glo-action="gearDetails" data-id="${escapeHtml(item.id)}">Ekipman Detayları</button>`);
+        return gloGearCard(item,`<small>${state}</small>`,`<button type="button" class="btn" data-glo-action="loadout" data-id="${escapeHtml(item.id)}" data-wear="${!equipped}" ${busy || (!equipped && !canEquip) ? "disabled" : ""}>${equipped ? "Ekipmanı Çıkar" : "Ekipmanı Kuşan"}</button><button type="button" class="btn secondary" data-glo-action="gearDetails" data-id="${escapeHtml(item.id)}">Ekipman Detayları</button>`,"inventory");
       }).join("") || gloEmpty(!gloCatalogs.has("equipment") ? "Ekipmanlar yükleniyor…" : Object.values(gloOwned()).some(v => v === true) ? "Filtreye uyan ekipman yok." : "Henüz ekipmanın yok. Mağazadaki Ekipmanlar sekmesini incele.");
     }
     async function gloSetLoadout(user, guard, id, wear) {
@@ -11561,6 +11713,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloField(form,"rarity").value = gloRarity(selected?.rarity);
       gloEl("gloMaterialArchiveBtn").disabled = !selected;
       gloEl("gloMaterialArchiveBtn").textContent = selected?.archived ? "Arşivden çıkar" : "Malzemeyi arşivle";
+      gloRenderMaterialAdmin(selected);
       gloStatus(form);
     }
     function gloFillEquipmentForm() {
@@ -11596,6 +11749,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloRefreshOptions();
       gloField(form,"material").value = id;
       gloEl("gloMaterialArchiveBtn").disabled = false;
+      gloRenderMaterialAdmin(gloFind("materials",id));
       return `${data.title} kaydedildi.`;
     }
     async function gloSaveEquipment(form,user,guard) {
@@ -11986,8 +12140,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     async function gloGearSyncOwned() {
       if (!currentUser || isAdmin) return;
-      const full = gloCatalogs.has("equipment");
-      const ids = (full ? Object.keys(gloOwned()) : gloWorn()).filter(id => gloOwned()[id] === true && !gloFind("equipment",id) && !gloGearMissingReads.has(id));
+      const full = gpPanelOpen && (gloOpen("gloEquipmentPanel") || activeStoreTab === "equipment") && gloCatalogs.has("equipment");
+      if (!full && !gloConfigSeen) return;
+      // Harici katalog okuması yalnızca açık ekipman paneli veya eski, indekslenmemiş kuşanma için.
+      const ids = (full ? Object.keys(gloOwned()) : gloWorn().filter(id => !Object.hasOwn(gloObject(gloConfig.effects),id))).filter(id => gloOwned()[id] === true && !gloFind("equipment",id) && !gloGearMissingReads.has(id));
       const generation = gloViewGeneration;
       await Promise.all(ids.map(async id => {
         gloGearMissingReads.add(id);
@@ -12016,7 +12172,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function gloGearDetail(item) {
       const element = gloEl("gloGearDetails");
       element.classList.toggle("hidden",!item);
-      element.innerHTML = item ? gloGearCard(item,"",`<button type="button" class="btn secondary" data-glo-action="gearCloseDetails">Kapat</button>`) : "";
+      element.innerHTML = item ? gloGearCard(item,"",`<button type="button" class="btn secondary" data-glo-action="gearCloseDetails">Kapat</button>`,"inventory") : "";
       if (item) element.scrollIntoView({block:"center"});
     }
     async function gloGearAction(action,button) {
@@ -12069,6 +12225,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     const gloRecipeProductCache = new Map();
     const gloRecipeProductLoading = new Set();
     let gloNoteLimit = 24;
+    function gloRenderMaterialAdmin(item) {
+      gloEl("gloMaterialAdminPreview").innerHTML = item ? `<div class="glo-card" data-rarity="${gloRarity(item.rarity)}"${gloLookProps(item)}><strong>${escapeHtml(item.title)}</strong>${gloLookBadges(item)}${item.archived ? `<small>Arşivde</small>` : ""}</div>` : "";
+    }
     function gloMaterialAvailable(id) {
       const item = gloFind("materials",id);
       return !gloCatalogs.has("materials") || !!item && !item.archived;
@@ -12096,7 +12255,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const product = gloFind("products",recipe.id);
         const state = !product ? "Ürün kaydı yok" : `${!recipe.active || product.craftable !== true ? "Üretime kapalı" : "Üretime açık"}${product.isArchived ? " · Mağaza arşivinde" : ""}`;
         const items = Object.entries(gloObject(recipe.items)).map(([id,count]) => `${gloName(id)} ×${count}${gloMaterialAvailable(id) ? "" : " (kullanılamıyor)"}`).join(" · ");
-        return `<div class="glo-row"><span><strong>${escapeHtml(product?.title || recipe.title)}</strong><br><small class="muted">${state}${recipe.stockLinked ? " · Mağaza stoğuna bağlı" : ""}${items ? ` · ${escapeHtml(items)}` : ""}</small></span>${product ? `<button type="button" class="btn secondary" data-glo-action="recipeEdit" data-id="${escapeHtml(recipe.id)}">Tarifi düzenle</button>` : ""}</div>`;
+        return `<div class="glo-row"${gloLookProps(product)}><span><strong>${escapeHtml(product?.title || recipe.title)}</strong>${gloLookBadges(product)}<br><small class="muted">${state}${recipe.stockLinked ? " · Mağaza stoğuna bağlı" : ""}${items ? ` · ${escapeHtml(items)}` : ""}</small></span>${product ? `<button type="button" class="btn secondary" data-glo-action="recipeEdit" data-id="${escapeHtml(recipe.id)}">Tarifi düzenle</button>` : ""}</div>`;
       }).join("") || gloEmpty("Henüz kayıtlı tarif yok.");
     }
     function gloRecipeProductState(recipe) {
@@ -12132,12 +12291,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     const gloProductImportKeys = {
       title:["title","name"],description:["description"],itemCategory:["category","itemCategory"],currency:["currency"],stock:["stock"],
       priceGp:["gpPrice","upPrice","priceGp","currency"],discounted:["discounted"],discountPriceGp:["discountPrice","discountPriceGp","discounted","gpPrice","upPrice","priceGp","currency"],
-      importGpPrice:["gpPrice"],importUpPrice:["upPrice"],imageDataUrl:["image","imageUrl"],isActive:["active","isActive"],craftable:["craftable"],
+      importGpPrice:["gpPrice"],importUpPrice:["upPrice"],imageDataUrl:["image","imageUrl"],isActive:["active","isActive"],isArchived:["archived","isArchived"],craftable:["craftable"],
       isInventoryItem:["inventory","isInventoryItem","category","itemCategory"], consumeOnUse:["consumeOnUse"],actionType:["actionType","category","itemCategory"],
       actionValue:["actionValue"],boxRewards:["boxRewards"],rewardFileDataUrl:["rewardFileUrl","actionType"],rewardFileName:["rewardFileName","rewardFileUrl","actionType"]
     };
     const gloUpdateLabels = {
-      title:"Ad",description:"Açıklama",itemCategory:"Kategori",currency:"Para birimi",stock:"Stok",priceGp:"Satış fiyatı",price:"Satış fiyatı",discounted:"İndirim",discountPriceGp:"İndirimli fiyat",importGpPrice:"GP fiyatı",importUpPrice:"UP fiyatı",imageDataUrl:"Görsel",isActive:"Satış durumu",active:"Aktiflik",craftable:"Üretilebilirlik",isInventoryItem:"Envanter",consumeOnUse:"Kullanımda tüket",actionType:"Kullanım türü",actionValue:"Kullanım metni",boxRewards:"Kutu ödülleri",rewardFileDataUrl:"Ödül dosyası",rewardFileName:"Ödül dosyası adı",icon:"İkon",rarity:"Nadirlik",benefit:"Avantaj",amount:"Miktar",advantages:"Avantajlar",behavior:"Davranış dosyası"
+      title:"Ad",description:"Açıklama",itemCategory:"Kategori",currency:"Para birimi",stock:"Stok",priceGp:"Satış fiyatı",price:"Satış fiyatı",discounted:"İndirim",discountPriceGp:"İndirimli fiyat",importGpPrice:"GP fiyatı",importUpPrice:"UP fiyatı",imageDataUrl:"Görsel",isActive:"Satış durumu",isArchived:"Arşiv durumu",active:"Aktiflik",craftable:"Üretilebilirlik",isInventoryItem:"Envanter",consumeOnUse:"Kullanımda tüket",actionType:"Kullanım türü",actionValue:"Kullanım metni",boxRewards:"Kutu ödülleri",rewardFileDataUrl:"Ödül dosyası",rewardFileName:"Ödül dosyası adı",icon:"İkon",rarity:"Nadirlik",benefit:"Avantaj",amount:"Miktar",advantages:"Avantajlar",behavior:"Davranış dosyası",gloVisual:"Rozet ve efektler"
     };
     function gloPartialImport(kind,row,existing) {
       const {id,...fields} = row;
@@ -12175,7 +12334,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         keys = Object.keys(gloProductImportKeys).filter(field => gloProductImportKeys[field].some(name => Object.hasOwn(fields,name)));
         if (data.actionType !== "file" && !fields.actionType) keys = keys.filter(field => !field.startsWith("rewardFile"));
       }
-      const updated = Object.fromEntries([...new Set(keys)].filter(name => data[name] !== undefined).map(name => [name,data[name]]));
+      const updated = { ...Object.fromEntries([...new Set(keys)].filter(name => data[name] !== undefined && !gloLookFields.includes(name)).map(name => [name,data[name]])),...gloLookInput(fields,old.gloVisual) };
       const changes = Object.fromEntries(Object.entries(updated).filter(([name,value]) => JSON.stringify(old[name]) !== JSON.stringify(value)));
       gloRequire(!existing.some(entry => entry.id !== old.id && gloImportKey(kind,{ ...old,...changes }) === gloImportKey(kind,entry)),"Yeni ad ve kategori başka bir kayda ait.");
       return { key:old.id,id:old.id,title:changes.title || old.title,targetKey:gloImportKey(kind,{ ...old,...changes }),data:changes,before:Object.fromEntries(Object.keys(changes).map(name => [name,old[name]])),selected:false,
@@ -12185,7 +12344,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (value == null || value === "") return "Boş";
       if (typeof value === "boolean") return value ? "Evet" : "Hayır";
       if (Array.isArray(value)) return value.map(entry => gloGearRuleText(entry)).join(", ") || "Boş";
-      if (typeof value === "object") return value.name || "Tanımlı";
+      if (typeof value === "object") return value.name || Object.entries(value).map(([key,val]) => `${key}=${Array.isArray(val) ? val.join(", ") : val}`).join(" · ") || "Boş";
       const text = String(value);
       return text.startsWith("data:") ? "Mevcut gömülü dosya" : text.length > 140 ? text.slice(0,140) + "…" : text;
     }
@@ -12195,6 +12354,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const results = await runTransaction(db,async tx => {
           const docs = await Promise.all(refs.map(ref => tx.get(ref)));
           const status = kind === "equipment" ? await tx.get(statusDocRef) : null;
+          const lookDoc = kind === "products" && group.some(row => Object.hasOwn(row.data,"gloVisual")) ? await tx.get(gloLookMapRef) : null;
+          const looks = {};
           const config = gloObject(status?.data()?.gloV2), effects = {...gloObject(config.effects)};
           guard();
           const results = group.map((row,index) => {
@@ -12204,9 +12365,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             if (kind === "equipment" && old.archived && row.data.active === true) return "Ekipman arşivde.";
             tx.update(refs[index],{ ...row.data,updatedAt:serverTimestamp(),updatedAtClient:Date.now(),updatedBy:user });
             if (status) effects[row.id] = gloGearEntry({...old,...row.data});
+            if (lookDoc && Object.hasOwn(row.data,"gloVisual")) looks[row.id] = gloProductLookEntry({...old,...row.data});
             return "Güncellendi.";
           });
           if (status) gloWriteEffects(tx,status,config,effects);
+          if (lookDoc) gloLookWrite(tx,lookDoc,looks);
           return results;
         });
         guard();
@@ -12220,16 +12383,33 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             }
           }
         });
+        const recent = group.filter(row => kind === "products" && row.outcome === "Güncellendi." && Object.hasOwn(row.data,"gloVisual"));
+        if (recent.length) {
+          gloSetLookMap({ ...gloLookMap,...Object.fromEntries(recent.map(row => [row.id,[row.title,row.data.gloVisual]])) });
+          if (gpPanelOpen) { renderInventoryAndTradeSelection(); renderGpPlayerMarket(); }
+        }
       }
     }
 
     let gloTradeDraft = {};
+    const gloTradePicks = new Map();
+    const gloTradePages = new Map();
+    function gloResetTradePicks(materials = {}) {
+      gloTradeDraft = {...materials};
+      gloTradePicks.clear();
+      gloTradePages.clear();
+      for (const [id,quantity] of Object.entries(materials)) gloTradePicks.set(id,{initial:quantity,changes:new Map()});
+    }
+    function gloTradePick(id,index) {
+      const row = gloTradePicks.get(id);
+      return row?.changes.get(index) ?? index <= (row?.initial || 0);
+    }
     function gloTradeItemEligible(item, ownerKey) {
       return !!item && item.ownerKey === ownerKey && !item.marketListed && !item.auctionRoomId && item.tradable !== false && item.tradeable !== false;
     }
     function gloTradeItemPayload(item,id) {
       const price = Math.max(0,normalizeGpNumber(getItemSaleValue(item),0));
-      return {id,productId:String(item.productId || ""),title:String(item.title || "Eşya"),currency:getItemCurrency(item),salePriceGp:price,priceGp:price};
+      return {id,productId:String(item.productId || ""),title:String(item.title || "Eşya"),currency:getItemCurrency(item),salePriceGp:price,priceGp:price,...gloLookCopy(item,"trade")};
     }
     async function gloCancelTrade(tradeId) {
       const userKey = normalizeKey(currentUser);
@@ -12243,21 +12423,34 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function gloTradeQuantities(values) {
       return Object.fromEntries(Object.entries(gloObject(values)).filter(([id,amount]) => /^[A-Za-z0-9_-]{1,120}$/.test(id) && gloCount(amount)));
     }
-    function gloRenderTradeMaterials() {
+    function gloRenderTradeMaterials(force = false) {
       if (!tradeRoomVisible || !activeTradeRoomData || !currentUser) return;
       const trade = activeTradeRoomData, myKey = normalizeKey(currentUser);
       const fromKey = trade.fromKey || normalizeKey(trade.fromUser), toKey = trade.toKey || normalizeKey(trade.toUser);
       const otherKey = fromKey === myKey ? toKey : fromKey;
       const mine = getTradeOffer(trade,myKey), other = getTradeOffer(trade,otherKey);
       const available = gloMaterials(), box = gloEl("gloTradeMyMaterials");
-      if (!box.contains(document.activeElement) || mine.confirmed) {
-        const quantities = { ...gloTradeDraft,...available };
-        box.innerHTML = Object.entries(quantities).filter(([id,amount]) => gloCount(amount) || gloCount(gloTradeDraft[id])).map(([id]) => {
-          const rarity = gloRarity(gloFind("materials",id)?.rarity), owned = gloCount(available[id]);
-          return `<div class="trade-room-item" data-rarity="${rarity}"><label class="glo-rarity"><span>${gloRarities[rarity][1]} ${escapeHtml(gloName(id))} · ${owned} adet</span><input class="gp-input" type="number" min="0" max="${owned}" step="1" inputmode="numeric" value="${gloCount(gloTradeDraft[id])}" data-glo-trade-material="${escapeHtml(id)}" aria-label="${escapeHtml(gloName(id))} teklif miktarı" ${mine.confirmed ? "disabled" : ""}></label></div>`;
+      if (force || !box.contains(document.activeElement) || mine.confirmed) {
+        const ids = new Set([...Object.keys(available),...Object.keys(gloTradeDraft)]);
+        box.innerHTML = [...ids].map(id => {
+          const material = gloFind("materials",id), rarity = gloRarity(material?.rarity), owned = gloCount(available[id]);
+          const picks = gloTradePicks.get(id);
+          const lastPicked = [...(picks?.changes || [])].reduce((last,[index,checked]) => checked ? Math.max(last,index) : last,0);
+          const count = Math.max(owned,picks?.initial || 0,lastPicked);
+          if (!count) return "";
+          const visible = Math.min(count,gloTradePages.get(id) || 20);
+          const name = escapeHtml(gloName(id)), safeId = escapeHtml(id);
+          const slots = Array.from({length:visible},(_,index) => {
+            const unit = index + 1, checked = gloTradePick(id,unit);
+            return `<div class="trade-room-item" data-rarity="${rarity}"${gloLookProps(material,"trade")}><label><input type="checkbox" data-glo-trade-material="${safeId}" data-unit="${unit}" ${checked ? "checked" : ""} ${mine.confirmed || !checked && unit > owned ? "disabled" : ""}><strong>${gloRarities[rarity][1]} ${name}${count > 1 ? ` · ${unit}` : ""}${unit > owned ? " · Tekliften çıkar" : ""}</strong></label>${gloLookBadges(material,"trade")}</div>`;
+          }).join("");
+          return slots + (visible < count ? `<button type="button" class="btn secondary" data-glo-material-more="${safeId}">${name} · Daha fazla göster</button>` : "");
         }).join("") || `<div class="trade-room-empty">Teklif edebileceğin üretim malzemesi yok.</div>`;
       }
-      gloEl("gloTradeOtherMaterials").innerHTML = Object.entries(other.materials).map(([id,amount]) => `<div class="trade-room-item"><strong>${escapeHtml(gloName(id))} ×${amount}</strong></div>`).join("") || `<div class="trade-room-empty">Henüz malzeme eklenmedi.</div>`;
+      gloEl("gloTradeOtherMaterials").innerHTML = Object.entries(other.materials).map(([id,amount]) => {
+        const material = gloFind("materials",id);
+        return `<div class="trade-room-item"${gloLookProps(material,"trade")}><strong>${escapeHtml(gloName(id))} ×${amount}</strong>${gloLookBadges(material,"trade")}</div>`;
+      }).join("") || `<div class="trade-room-empty">Henüz malzeme eklenmedi.</div>`;
     }
     async function gloOpenTradeCatalog() {
       const generation = gloViewGeneration;
@@ -12340,14 +12533,15 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const panel = gloEl(id), generation = gloViewGeneration, user = currentUser;
       if (!panel.open) return;
       const guard = () => gloSessionGuard(user,generation,admin);
-      const shouldLoad = view === "note" ? !gloNoteSessionChecked : refresh || kinds.some(kind => !gloCatalogs.has(kind) || Date.now() - gloCatalogs.get(kind).time >= 60000);
+      const shouldLoad = view === "note" ? !gloNoteSessionChecked : refresh || kinds.some(kind => !gloCatalogFresh(kind));
       if (shouldLoad) gloStatus(panel,"Yükleniyor…");
       try {
         if (view === "note") await gloCheckNoteSession(user,guard);
         else await Promise.all(kinds.map(kind => gloLoad(kind,refresh)));
         guard();
         if (refresh && view === "factory") gloRecipeProductCache.clear();
-        if (admin) {
+        if (admin && (shouldLoad || panel.dataset.loadedGeneration !== String(generation))) {
+          panel.dataset.loadedGeneration = String(generation);
           gloRefreshOptions();
           if (view === "factoryAdmin" && !gloEl("gloRecipeEditor").children.length) gloFillRecipeForm();
           if (view === "factoryAdmin") gloRenderRecipeAdmin();
@@ -12366,6 +12560,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       });
       gloEl("gloBankPanel").addEventListener("toggle",() => { if (gloOpen("gloBankPanel")) gloRenderBank(); });
       gpModalImg.addEventListener("error",() => gloProductImage(null));
+      if ("IntersectionObserver" in window) {
+        // Yönetim listeleri ekrana gelene kadar Firestore dinleyicilerini başlatma.
+        const adminLists = new IntersectionObserver(entries => {
+          if (!currentUser || !isAdmin || !gpPanelOpen) return;
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            if (entry.target.contains(gloEl("gpAdminUsersList"))) listenGpAdminUsers();
+            else listenGpAdminCodes();
+          }
+        },{root:gpPanel,rootMargin:"140px"});
+        adminLists.observe(gloEl("gpAdminUsersList").parentElement);
+        adminLists.observe(gloEl("gpAdminCodesList").parentElement);
+      }
       gloEl("gloStoreSearch").addEventListener("input",renderGpProducts);
       for (const id of ["gloMaterialSearch","gloMaterialFilter","gloNoteSearch","gloNoteFilter","gloEquipmentSearch","gloEquipmentFilter"]) gloEl(id).addEventListener("input",gloRenderUser);
       gloEl("gloRecipeSearch").addEventListener("input",gloRefreshOptions);
@@ -12393,16 +12600,26 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const key = form.dataset.gloForm, submitter = event.submitter || form.querySelector("button[type='submit']");
         void gloRun(key,form,submitter,(user,guard) => submissions[key](form,user,guard,submitter),key !== "bank");
       });
-      gloEl("gloTradeMyMaterials").addEventListener("input",event => {
+      gloEl("gloTradeMyMaterials").addEventListener("change",event => {
         const input = event.target.closest("[data-glo-trade-material]");
         if (!input || !activeTradeRoomData || getTradeOffer(activeTradeRoomData,normalizeKey(currentUser)).confirmed) return;
-        const id = input.dataset.gloTradeMaterial, max = gloCount(gloMaterials()[id]);
-        const value = Math.min(max,Math.max(0,normalizeGpNumber(input.value,0)));
-        if (input.value && input.value !== String(value)) input.value = String(value);
+        const id = input.dataset.gloTradeMaterial, unit = Number(input.dataset.unit), old = gloTradePick(id,unit);
+        if (old === input.checked) return;
+        const value = gloCount(gloTradeDraft[id]) + (input.checked ? 1 : -1);
+        if (input.checked && value > gloCount(gloMaterials()[id])) { input.checked = false; return; }
+        if (!gloTradePicks.has(id)) gloTradePicks.set(id,{initial:0,changes:new Map()});
+        gloTradePicks.get(id).changes.set(unit,input.checked);
         if (value) gloTradeDraft[id] = value;
         else delete gloTradeDraft[id];
         renderTradeRoomSummary();
         queueTradeDraftSave();
+      });
+      gloEl("gloTradeMyMaterials").addEventListener("click",event => {
+        const more = event.target.closest("[data-glo-material-more]");
+        if (!more) return;
+        const id = more.dataset.gloMaterialMore;
+        gloTradePages.set(id,(gloTradePages.get(id) || 20) + 20);
+        gloRenderTradeMaterials(true);
       });
       document.addEventListener("click",event => {
         const button = event.target.closest("[data-glo-action]");
