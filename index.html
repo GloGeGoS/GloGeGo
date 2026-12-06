@@ -2596,6 +2596,13 @@ GloGeGo APEX integration / deployment notes:
   <div class="glo-body">
     <div id="gloLoadoutInfo" class="glo-card"></div>
     <div id="gloGearDetails" class="glo-card hidden"></div>
+    <section id="gloTicketChoice" class="glo-card glo-form hidden" aria-labelledby="gloTicketChoiceTitle">
+      <h4 id="gloTicketChoiceTitle">Ticket süresini ikiye katla</h4>
+      <p><strong id="gloTicketGearName"></strong> · Bir aktif Ticket seç. Bu ekipmanın çarpanı hesabında bir kez kullanılabilir.</p>
+      <label>Uzatılacak Ticket<select id="gloTicketTier" class="gp-input"></select></label>
+      <div class="glo-row"><button id="gloTicketApply" type="button" class="btn" data-glo-action="ticketApply" disabled>Kuşan ve uzat</button><button id="gloTicketSkip" type="button" class="btn secondary" data-glo-action="ticketSkip">Ticket uzatmadan kuşan</button><button type="button" class="btn secondary" data-glo-action="ticketCancel">Vazgeç</button></div>
+      <div class="glo-status" role="status" data-glo-status></div>
+    </section>
     <div class="glo-row"><input id="gloEquipmentSearch" type="search" class="gp-input" aria-label="Ekipman ara" placeholder="Ekipman ara"><select id="gloEquipmentFilter" class="gp-input" aria-label="Ekipmanı filtrele"><option value="all">Tüm ekipmanlar</option><option value="worn">Kuşanılanlar</option></select><button class="btn secondary" type="button" data-glo-action="refresh" data-view="equipment">Yenile</button></div>
     <div id="gloEquipmentCards" class="glo-grid"></div>
     <div class="glo-status" role="status" data-glo-status></div>
@@ -10804,6 +10811,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloGearPurchase = "";
       gloGearEditId = "";
       gloGearBehaviorDraft = null;
+      gloCloseTicketChoice();
       gloRecipeProductCache.clear();
       gloRecipeProductLoading.clear();
       gloNoteLimit = 24;
@@ -11627,12 +11635,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const equipped = worn.includes(item.id), online = item.active && active.includes(item.id);
         const state = item.missing ? "Katalog kaydı bulunamadı" : item.archived ? "Arşivde · Kullanılamıyor" : !item.active ? "Pasif · Kullanılamıyor" : online ? "Kuşanıldı" : equipped ? "Beklemede · Yuva sınırı" : active.length >= limit ? "Boş ekipman yuvası yok" : "Envanterinde";
         const canEquip = item.active && active.length < limit;
-        return gloGearCard(item,`<small>${state}</small>`,`<button type="button" class="btn" data-glo-action="loadout" data-id="${escapeHtml(item.id)}" data-wear="${!equipped}" ${busy || (!equipped && !canEquip) ? "disabled" : ""}>${equipped ? "Ekipmanı Çıkar" : "Ekipmanı Kuşan"}</button><button type="button" class="btn secondary" data-glo-action="gearDetails" data-id="${escapeHtml(item.id)}">Ekipman Detayları</button>`,"inventory");
+        const ticketStatus = gloHasTicketMultiplier(item) ? `<small>${gloTicketMultiplierUsed(gloAccount,item.id) ? "Ticket çarpanı kullanıldı" : "Tek kullanımlık Ticket çarpanı hazır"}</small>` : "";
+        return gloGearCard(item,`<small>${state}</small>${ticketStatus}`,`<button type="button" class="btn" data-glo-action="loadout" data-id="${escapeHtml(item.id)}" data-wear="${!equipped}" ${busy || (!equipped && !canEquip) ? "disabled" : ""}>${equipped ? "Ekipmanı Çıkar" : "Ekipmanı Kuşan"}</button><button type="button" class="btn secondary" data-glo-action="gearDetails" data-id="${escapeHtml(item.id)}">Ekipman Detayları</button>`,"inventory");
       }).join("") || gloEmpty(!gloCatalogs.has("equipment") ? "Ekipmanlar yükleniyor…" : Object.values(gloOwned()).some(v => v === true) ? "Filtreye uyan ekipman yok." : "Henüz ekipmanın yok. Mağazadaki Ekipmanlar sekmesini incele.");
     }
-    async function gloSetLoadout(user, guard, id, wear) {
+    async function gloSetLoadout(user, guard, id, wear, ticket = null) {
       gloRequire(!isAdmin && gloAccount,"Ekipman için kullanıcı hesabı gerekli.");
-      const {item,changed} = await runTransaction(db,async tx => {
+      const tier = wear ? ticket?.tier : "";
+      if (tier) await getServerDayAndTime();
+      guard();
+      const {item,changed,extended} = await runTransaction(db,async tx => {
         const balance = gloBalanceRef(user), data = gloReadBalance(await tx.get(balance));
         const item = (await tx.get(doc(db,"gloEquipment",id))).data();
         const config = wear ? await gloLiveConfig(tx,data,true) : {};
@@ -11642,15 +11654,20 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (wear && !current.includes(id)) {
           gloRequire(item?.active && !item.archived,"Bu ekipman pasif veya kullanılamıyor.");
           gloRequire(gloEffectiveLoadout(data,config).length < gloSlotLimit(config),"Ekipman yuvaları dolu.");
-          gloWriteBalance(tx,balance,user,{ gloLoadout:[...current,id] });
+          const available = gloHasTicketMultiplier(item) && !gloTicketMultiplierUsed(data,id);
+          gloRequire(!available || ticket,"Önce aktif bir Ticket seç veya Ticket uzatmadan kuşan.");
+          gloRequire(!tier || available,"Bu ekipmanın Ticket çarpanı daha önce kullanıldı veya ekipman değişti.");
+          if (tier) await gloExtendEquipmentTicket(tx,user,guard,tier,quotaClockNow());
+          gloWriteBalance(tx,balance,user,{gloLoadout:[...current,id],...(tier ? {gloTicketUses:{[id]:true}} : {})});
+          return {item,changed:true,extended:!!tier};
         } else if (!wear && current.includes(id)) {
           gloWriteBalance(tx,balance,user,{ gloLoadout:current.filter(value => value !== id) });
         }
-        return {item,changed:wear !== current.includes(id)};
+        return {item,changed:wear !== current.includes(id),extended:false};
       });
       guard();
       if (changed && item) gloGearNotice(item,wear);
-      return `${item?.title || "Ekipman"} ${wear ? "kuşanıldı" : "çıkarıldı"}.`;
+      return `${item?.title || "Ekipman"} ${wear ? "kuşanıldı" : "çıkarıldı"}.${extended ? ` ${gloTicketTiers[tier]} Ticket süren ikiye katlandı.` : ""}`;
     }
     function gloEquipmentStore() {
       const rows = gloCatalog("equipment").map(gloGearPresent).filter(row => row.active && !row.archived);
@@ -11939,7 +11956,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       modelSpecificDiscount:["Modele özel kullanım indirimi","percent","model"], productDiscount:["Ürüne özel mağaza indirimi","percent","product"],
       panelShortcut:["Panel kısayolu","value","panel"], equipmentCommand:["/ekipman komutu","flag"],
       equipNotice:["Kuşanma bildirimi","value","text"], removeNotice:["Çıkarma bildirimi","value","text"],
-      theme:["Ekipman teması","value","theme"], effect:["Görsel efekt","value","effect"]
+      theme:["Ekipman teması","value","theme"], effect:["Görsel efekt","value","effect"],
+      ticketMultiplier:["Tek kullanımlık Ticket çarpanı","multiplier"]
     };
     const gloManualCommands = Object.keys(gloGearCommands);
     let gloGearBehaviorDraft = null;
@@ -11957,6 +11975,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const [,kind,targetKind] = spec;
       const result = { command };
       if (kind === "percent" || kind === "points") result.amount = gloInt(row.amount,"Avantaj miktarı",1,kind === "points" ? 1000000 : 100);
+      if (kind === "multiplier") result.amount = gloInt(row.amount,"Ticket çarpanı",2,2);
       if (targetKind) {
         const target = gloText(row.target,"Komut hedefi",targetKind === "text" ? 160 : 150,true);
         if (targetKind === "panel") gloRequire(Object.hasOwn(gloGearPanels,target),"Geçerli bir panel adı gir.");
@@ -12007,14 +12026,14 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!spec) return "";
       const [label,kind,target] = spec;
       const named = target === "panel" ? gloGearPanels[rule.target] : target === "theme" ? gloGearThemes[rule.target] : target === "effect" ? gloGearVisuals[rule.target] : target === "model" ? getAllModels().find(row => row.id === rule.target)?.name || rule.target : target === "product" ? gpProducts.find(row => row.id === rule.target)?.title || gloFind("products",rule.target)?.title || rule.target : rule.target;
-      return [label,kind === "percent" ? `%${rule.amount}` : kind === "points" ? `+${rule.amount} puan` : "",named].filter(Boolean).join(" · ");
+      return [label,kind === "percent" ? `%${rule.amount}` : kind === "points" ? `+${rule.amount} puan` : kind === "multiplier" ? `×${rule.amount} · Seçilen aktif Ticket` : "",named].filter(Boolean).join(" · ");
     }
     function gloGearRuleList(item) {
       const rules = gloGearRules(item);
       return rules.length ? `<ul class="glo-advantages">${rules.map(rule => `<li>${escapeHtml(gloGearRuleText(rule))}</li>`).join("")}</ul>` : `<p class="muted">Avantaj yok.</p>`;
     }
     function gloGearEntry(item) {
-      return item.active && !item.archived ? {rules:gloGearRules(item).filter(rule => !["equipNotice","removeNotice","effect"].includes(rule.command))} : {inactive:true,archived:!!item.archived};
+      return item.active && !item.archived ? {rules:gloGearRules(item).filter(rule => !["equipNotice","removeNotice","effect","ticketMultiplier"].includes(rule.command))} : {inactive:true,archived:!!item.archived};
     }
     function gloGearInactive(id,config = gloConfig) {
       return config.effects?.[id]?.inactive === true;
@@ -12053,7 +12072,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       row.querySelector("[data-target] input").value = seed.target || "";
       const toggle = () => {
         const [,kind,target] = gloGearCommands[select.value];
-        row.querySelector("[data-amount]").hidden = !["percent","points"].includes(kind);
+        const amount = row.querySelector("[data-amount] input");
+        row.querySelector("[data-amount]").hidden = !["percent","points","multiplier"].includes(kind);
+        amount.readOnly = kind === "multiplier";
+        if (amount.readOnly) amount.value = "2";
         row.querySelector("[data-target]").hidden = !target;
         row.querySelector("[data-target] input").placeholder = { model:"Model kimliği",product:"Ürün kimliği",panel:"factory",theme:"ice",effect:"glow",text:"Bildirim metni" }[target] || "";
       };
@@ -12065,7 +12087,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const rows = [...gloEl("gloManualAdvantages").children].map(row => {
         const command = row.querySelector("select").value;
         const [,kind,targetKind] = gloGearCommands[command];
-        return { command,...(["percent","points"].includes(kind) ? {amount:row.querySelector("[data-amount] input").value} : {}),...(targetKind ? {target:row.querySelector("[data-target] input").value} : {}) };
+        return { command,...(["percent","points","multiplier"].includes(kind) ? {amount:row.querySelector("[data-amount] input").value} : {}),...(targetKind ? {target:row.querySelector("[data-target] input").value} : {}) };
       });
       return gloGearCommandsFrom(rows);
     }
@@ -12218,7 +12240,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         case "gearInventory": await gloGearGo("equipment"); return true;
         case "gearWearPurchase": {
           await gloGearGo("equipment");
-          if (gloGearPurchase) await gloRun("loadout",gloEl("gloEquipmentPanel"),button,(user,guard) => gloSetLoadout(user,guard,gloGearPurchase,true));
+          if (gloGearPurchase) await gloRequestLoadout(gloGearPurchase,true,button);
           return true;
         }
       }
@@ -12254,6 +12276,80 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         },true); break;
       }
       return true;
+    }
+
+    const gloTicketTiers = {apex:"APEX",ultra:"Ultra",plus:"Plus",pro:"PRO"};
+    let gloTicketEquipment = "";
+    function gloHasTicketMultiplier(item) {
+      return gloGearRules(item).some(rule => rule.command === "ticketMultiplier" && rule.amount === 2);
+    }
+    function gloTicketMultiplierUsed(account,id) {
+      return gloObject(account?.gloTicketUses)[id] === true;
+    }
+    function gloTicketEnd(ticket,tier) {
+      const raw = ticket?.[`${tier}Until`];
+      return raw?.toMillis?.() ?? (raw ? new Date(raw).getTime() : 0);
+    }
+    function gloCloseTicketChoice() {
+      gloTicketEquipment = "";
+      gloEl("gloTicketChoice").classList.add("hidden");
+    }
+    function gloPickEquipmentTicket(item) {
+      const panel = gloEl("gloTicketChoice"), select = gloEl("gloTicketTier"), now = quotaClockNow();
+      const memberships = {apex:currentApex,ultra:currentUltra,plus:currentPlus,pro:currentPro};
+      const choices = Object.entries(gloTicketTiers).filter(([tier]) => gloTicketEnd(memberships[tier],tier) > now);
+      gloTicketEquipment = item.id;
+      select.replaceChildren(new Option(choices.length ? "Aktif Ticket seç" : "Aktif Ticket görünmüyor", ""),...choices.map(([tier,label]) => new Option(`${label} · ${formatDaysLeft(gloTicketEnd(memberships[tier],tier) - now)}`,tier)));
+      select.disabled = !choices.length;
+      gloEl("gloTicketApply").disabled = true;
+      gloEl("gloTicketGearName").textContent = item.title || "Ekipman";
+      gloStatus(panel);
+      panel.classList.remove("hidden");
+      panel.scrollIntoView({block:"center"});
+      (choices.length ? select : gloEl("gloTicketSkip")).focus({preventScroll:true});
+    }
+    async function gloRequestLoadout(id,wear,button) {
+      if (wear) {
+        const item = gloFind("equipment",id);
+        if (item && gloHasTicketMultiplier(item) && !gloTicketMultiplierUsed(gloAccount,id) && !gloWorn().includes(id)) {
+          gloPickEquipmentTicket(item);
+          return;
+        }
+      }
+      gloCloseTicketChoice();
+      await gloRun("loadout",gloEl("gloEquipmentPanel"),button,(user,guard) => gloSetLoadout(user,guard,id,wear));
+    }
+    async function gloTicketChoiceAction(action,button) {
+      if (gloBusy.has(`${gloViewGeneration}:loadout`)) return;
+      if (action === "ticketCancel") { gloCloseTicketChoice(); return; }
+      const id = gloTicketEquipment, panel = gloEl("gloTicketChoice");
+      const select = gloEl("gloTicketTier"), tier = action === "ticketApply" ? select.value : "";
+      if (!id || (action === "ticketApply" && !Object.hasOwn(gloTicketTiers,tier))) return;
+      const controls = [...panel.querySelectorAll("button,select")];
+      const previous = controls.map(control => control.disabled);
+      const generation = gloViewGeneration;
+      controls.forEach(control => { control.disabled = true; });
+      try {
+        await gloRun("loadout",panel,button,async (user,guard) => {
+          const message = await gloSetLoadout(user,guard,id,true,{tier});
+          guard();
+          gloCloseTicketChoice();
+          gloStatus(gloEl("gloEquipmentPanel"),message,"success");
+        });
+      } finally {
+        if (generation === gloViewGeneration) controls.forEach((control,index) => { control.disabled = previous[index]; });
+      }
+    }
+    async function gloExtendEquipmentTicket(tx,user,guard,tier,now) {
+      gloRequire(Object.hasOwn(gloTicketTiers,tier),"Geçerli bir Ticket seç.");
+      const ref = doc(db,`${tier}Members`,plusDocId(user));
+      const membership = (await tx.get(ref)).data();
+      guard();
+      const remaining = gloTicketEnd(membership,tier) - now;
+      gloRequire(Number.isFinite(remaining) && remaining > 0,`${gloTicketTiers[tier]} Ticket artık etkin değil.`);
+      const end = now + remaining * 2;
+      gloRequire(end < 253402300800000,"Yeni bitiş tarihi desteklenen sınırı aşıyor.");
+      tx.update(ref,{[`${tier}Until`]:Timestamp.fromMillis(Math.floor(end)),updatedAt:serverTimestamp()});
     }
 
     const gloRecipeProductCache = new Map();
@@ -13354,10 +13450,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloEl("gloSettingsForm").addEventListener("input",event => { event.currentTarget.dataset.dirty = "true"; });
       gloField(gloEl("gloMaterialForm"),"material").addEventListener("change",gloFillMaterialForm);
       gloEl("gloBehaviorFile").addEventListener("change",event => void gloGearFileSelected(event.target));
+      gloEl("gloTicketTier").addEventListener("change",event => { gloEl("gloTicketApply").disabled = !event.target.value; });
+      gloEl("gloEquipmentPanel").addEventListener("toggle",() => { if (!gloOpen("gloEquipmentPanel")) gloCloseTicketChoice(); });
       gloEl("gloAdminGearSearch").addEventListener("input",gloRenderGearAdmin);
       gloEl("gloAdminGearFilter").addEventListener("change",gloRenderGearAdmin);
       gloEl("gloGearCommandGuide").innerHTML = `<div>TXT başlığı: <code>GloEquipment 1</code>. Sayısal komutlar: <code>komut|miktar|hedef</code>. Metinli komutlar: <code>komut|hedef</code>. JSON nesnesinde <code>type</code>, <code>version</code> ve <code>commands</code> alanları bulunur.</div>` + Object.entries(gloGearCommands).map(([name,[label,kind,target]]) => {
-        const hint = { percent:"1–100 yüzde",points:"kota puanı",flag:"değer girilmez",value:"" }[kind];
+        const hint = { percent:"1–100 yüzde",points:"kota puanı",flag:"değer girilmez",value:"",multiplier:'TXT: <code>ticketMultiplier|2</code> · JSON: <code>{"command":"ticketMultiplier","amount":2}</code> · ekipman başına bir kez' }[kind];
         const example = { panel:Object.keys(gloGearPanels).join(", "),theme:Object.keys(gloGearThemes).join(", "),effect:Object.keys(gloGearVisuals).join(", "),text:"bildirim metni",product:"ürün kimliği",model:"model kimliği" }[target];
         return `<div><code>${name}</code> · ${label}${hint ? ` · ${hint}` : ""}${example ? ` · ${example}` : ""}</div>`;
       }).join("");
@@ -13405,6 +13503,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const action = button.dataset.gloAction, id = button.dataset.id;
       const factory = gloEl("gloFactoryPanel");
       const crafting = gloBusy.has(`${gloViewGeneration}:craft`);
+      if (["ticketApply","ticketSkip","ticketCancel"].includes(action)) { await gloTicketChoiceAction(action,button); return; }
       if (action?.startsWith("file") || ["recipeTemplate20","recipeApply20"].includes(action)) { await gloFilesAction(button); return; }
       if (action?.startsWith("gear") && await gloGearAction(action,button)) return;
       if (action === "noteMore") { gloNoteLimit += 24; gloRenderNote(); return; }
@@ -13449,7 +13548,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         }
         case "equipmentDetails": gloOpenEquipment(gloFind("equipment",id)); break;
         case "buyEquipment": await gloBuyEquipment(id,button); break;
-        case "loadout": await gloRun("loadout",gloEl("gloEquipmentPanel"),button,(user,guard) => gloSetLoadout(user,guard,id,button.dataset.wear === "true")); break;
+        case "loadout": await gloRequestLoadout(id,button.dataset.wear === "true",button); break;
       }
     }
     async function gloEquipmentCommand() {
