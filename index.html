@@ -7003,7 +7003,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           gloRequire(Object.entries(wanted.materials).every(([id,count]) => count <= gloCount(gloMaterials(data)[id])),"Malzeme miktarın değişti. Teklifini güncelle.");
         };
         if (!confirm) checkFunds(gloAccount || {});
-        await runTransaction(db,async tx => {
+        await gloPackedTxn(db,async tx => {
           const ref = doc(db,"gpTrades",tradeId), trade = (await tx.get(ref)).data();
           gloRequire(trade?.status === "negotiating","Takas odası artık aktif değil.");
           const from = trade.fromKey || normalizeKey(trade.fromUser), to = trade.toKey || normalizeKey(trade.toUser);
@@ -7051,7 +7051,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!tradeId || finalizingTradeIds.has(tradeId)) return;
       finalizingTradeIds.add(tradeId);
       try {
-        const result = await runTransaction(db, async (tx) => {
+        const result = await gloPackedTxn(db, async (tx) => {
           const tradeRef = doc(db, "gpTrades", tradeId);
           const tradeSnap = await tx.get(tradeRef);
           if (!tradeSnap.exists()) return "missing";
@@ -7071,18 +7071,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
           const fromBalRef = doc(db, "gpBalances", gpDocId(fromUser));
           const toBalRef = doc(db, "gpBalances", gpDocId(toUser));
-          const fromBalSnap = await tx.get(fromBalRef);
-          const toBalSnap = await tx.get(toBalRef);
-          const fromGp = fromBalSnap.exists() ? normalizeGpNumber(fromBalSnap.data()?.gp, 0) : 0;
-          const toGp = toBalSnap.exists() ? normalizeGpNumber(toBalSnap.data()?.gp, 0) : 0;
-          const fromUp = fromBalSnap.exists() ? normalizeGpNumber(fromBalSnap.data()?.up, 0) : 0;
-          const toUp = toBalSnap.exists() ? normalizeGpNumber(toBalSnap.data()?.up, 0) : 0;
+          const needsFunds = fromOffer.gp || fromOffer.up || toOffer.gp || toOffer.up || Object.keys(fromOffer.materials).length || Object.keys(toOffer.materials).length;
+          const [fromBalSnap,toBalSnap] = needsFunds ? await Promise.all([tx.get(fromBalRef),tx.get(toBalRef)]) : [];
+          const fromData = fromBalSnap?.data() || {}, toData = toBalSnap?.data() || {};
+          const fromGp = normalizeGpNumber(fromData.gp,0);
+          const toGp = normalizeGpNumber(toData.gp,0);
+          const fromUp = normalizeGpNumber(fromData.up,0);
+          const toUp = normalizeGpNumber(toData.up,0);
           if (fromOffer.gp > fromGp) throw new Error(`${fromUser} kullanıcısının GP bakiyesi yetersiz.`);
           if (toOffer.gp > toGp) throw new Error(`${toUser} kullanıcısının GP bakiyesi yetersiz.`);
           if (fromOffer.up > fromUp) throw new Error(`${fromUser} kullanıcısının UP bakiyesi yetersiz.`);
           if (toOffer.up > toUp) throw new Error(`${toUser} kullanıcısının UP bakiyesi yetersiz.`);
-          const fromMaterials = gloTradeSwap(fromOffer,toOffer,gloReadBalance(fromBalSnap));
-          const toMaterials = gloTradeSwap(toOffer,fromOffer,gloReadBalance(toBalSnap));
+          const fromMaterials = gloTradeSwap(fromOffer,toOffer,fromData);
+          const toMaterials = gloTradeSwap(toOffer,fromOffer,toData);
 
           const fromItemRefs = [];
           const toItemRefs = [];
@@ -7112,7 +7113,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           }
 
           await gloCheckTradeReferences(tx,[...fromItemSnaps,...toItemSnaps].map(entry => entry.data.productId),[...Object.keys(fromOffer.materials),...Object.keys(toOffer.materials)]);
-          tx.set(fromBalRef, {
+          const currencyChanged = fromOffer.gp !== toOffer.gp || fromOffer.up !== toOffer.up;
+          if (currencyChanged || Object.keys(fromMaterials).length) tx.set(fromBalRef, {
             username: fromUser,
             usernameKey: fromKey,
             gp: fromGp - fromOffer.gp + toOffer.gp,
@@ -7121,7 +7123,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             updatedAt: serverTimestamp(),
             updatedAtClient: Date.now()
           }, { merge: true });
-          tx.set(toBalRef, {
+          if (currencyChanged || Object.keys(toMaterials).length) tx.set(toBalRef, {
             username: toUser,
             usernameKey: toKey,
             gp: toGp - toOffer.gp + fromOffer.gp,
@@ -10789,6 +10791,189 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return task;
     }
 
+    const gloPackedCollections = new Set(["gloMaterials","gloRecipes","gloRecipeKeys"]);
+    const gloPackedPrefix = "~glo-pack-v1-";
+    const gloPackedCapacity = 96;
+    const gloPackedLimit = 650000;
+    const gloPackedEncoder = new TextEncoder();
+    const gloPackedRoutes = new Map();
+    const gloPackedSize = data => gloPackedEncoder.encode(JSON.stringify(data)).length;
+
+    function gloPackedKind(ref) {
+      const [name,id,...other] = ref.path.split("/");
+      return id && !other.length && !id.startsWith(gloPackedPrefix) && gloPackedCollections.has(name) ? name : "";
+    }
+    function gloPackedHash(id) {
+      let hash = 2166136261;
+      for (let i=0;i<id.length;i++) hash = Math.imul(hash ^ id.charCodeAt(i),16777619);
+      hash = Math.imul(hash ^ hash >>> 16,0x85ebca6b);
+      hash = Math.imul(hash ^ hash >>> 13,0xc2b2ae35);
+      return ((hash ^ hash >>> 16) >>> 0).toString(2).padStart(32,"0");
+    }
+    function gloPackedRef(kind,prefix) { return doc(db,kind,gloPackedPrefix+prefix); }
+    function gloPhysicalPrefix(prefix) { return prefix.replace(/0+$/,""); }
+    function gloPackedRouteKey(kind,id) { return `${kind}/${id}`; }
+    function gloPackedHint(kind,id) {
+      const name = kind === "gloMaterials" ? "materials" : kind === "gloRecipes" ? "recipes" : "";
+      return name ? gloFind(name,id) : null;
+    }
+    function gloPackedSnapshot(ref,row,pack) {
+      const data = row?.gloPackRemoved ? undefined : row;
+      return {ref,id:ref.id,pack,exists:() => !!data,data:() => data};
+    }
+    function gloPackedReader(read,prepared = new Map()) {
+      const docs = new Map(), logical = new Map(), locations = new Map();
+      function raw(ref) {
+        if (!docs.has(ref.path)) docs.set(ref.path,read(ref));
+        return docs.get(ref.path);
+      }
+      async function locate(kind,id,start = "") {
+        const hash = gloPackedHash(id);
+        let prefix = typeof start === "string" && hash.startsWith(start) ? start : "";
+        for (;;) {
+          const ref = gloPackedRef(kind,prefix), snap = await raw(ref), data = snap.data();
+          const leaf = data?.gloPackedLeaf ?? prefix;
+          if (hash.startsWith(leaf)) return {kind,prefix:leaf,physical:prefix,ref,data};
+          let depth = prefix.length;
+          while (depth < leaf.length && leaf[depth] === hash[depth]) depth++;
+          gloRequire(depth < hash.length && depth < leaf.length,"Katalog grubu okunamadı.");
+          prefix = hash.slice(0,depth+1);
+        }
+      }
+      async function getLogical(ref,kind) {
+        const hint = gloPackedHint(kind,ref.id);
+        const known = prepared.get(kind);
+        const packed = hint?._gloPacked != null;
+        const checkLegacy = known?.has(ref.id) ? known.get(ref.id) : hint && !packed ? true : null;
+        if (checkLegacy !== false && (checkLegacy || !packed)) {
+          const legacy = await raw(ref);
+          if (legacy.exists()) { locations.set(ref.path,null); return legacy; }
+        }
+        const location = await locate(kind,ref.id,hint?._gloPacked);
+        const row = Object.hasOwn(location.data?.rows || {},ref.id) ? location.data.rows[ref.id] : undefined;
+        if (!row && packed && checkLegacy !== false) {
+          const legacy = await raw(ref);
+          if (legacy.exists()) { locations.set(ref.path,null); return legacy; }
+        }
+        locations.set(ref.path,location);
+        return gloPackedSnapshot(ref,row,location.physical);
+      }
+      return {
+        get(ref) {
+          const kind = gloPackedKind(ref);
+          if (!kind) return raw(ref);
+          if (!logical.has(ref.path)) logical.set(ref.path,getLogical(ref,kind));
+          return logical.get(ref.path);
+        },
+        locations
+      };
+    }
+    function gloPackedWriteNode(tx,kind,prefix,rows,routes) {
+      const entries = Object.entries(rows), fits = entries.length <= gloPackedCapacity && gloPackedSize(rows) <= gloPackedLimit;
+      if (fits) {
+        const physical = gloPhysicalPrefix(prefix);
+        const materialIds = kind === "gloRecipes" ? [...new Set(entries.flatMap(([,row]) => Object.keys(row.items || {})))] : null;
+        tx.set(gloPackedRef(kind,physical),{gloPacked:1,gloPackedLeaf:prefix,updatedAt:serverTimestamp(),rows,...(materialIds ? {materialIds} : {})});
+        if (kind !== "gloRecipeKeys") for (const [id,row] of entries) if (!row.gloPackRemoved) routes.push({kind,id,physical});
+        return;
+      }
+      gloRequire(prefix.length < 32,"Katalog kaydı grup boyutu sınırını aşıyor.");
+      const children = [Object.create(null),Object.create(null)];
+      for (const [id,row] of entries) children[Number(gloPackedHash(id)[prefix.length])][id] = row;
+      // The left branch keeps the original document, including its routing prefix.
+      gloPackedWriteNode(tx,kind,prefix+"0",children[0],routes);
+      if (Object.keys(children[1]).length) gloPackedWriteNode(tx,kind,prefix+"1",children[1],routes);
+    }
+    function gloPackedTxn(database,operation,prepared) {
+      const generation = gloViewGeneration;
+      return runTransaction(database,async tx => {
+        const reader = gloPackedReader(ref => tx.get(ref),prepared), changed = new Map(), routes = [];
+        let physicalWrites = 0;
+        const writer = Object.fromEntries(["set","update","delete"].map(action => [action,(...args) => {
+          if (++physicalWrites > 425 && prepared) {
+            const error = Error("Aktarım grubu belge işlem sınırını aşıyor.");
+            error.gloPackedWriteLimit = true;
+            throw error;
+          }
+          tx[action](...args);
+        }]));
+        const update = (action,ref,data,options) => {
+          const kind = gloPackedKind(ref);
+          const args = action === "delete" ? [ref] : action === "set" && options ? [ref,data,options] : [ref,data];
+          if (!kind) { writer[action](...args); return; }
+          gloRequire(reader.locations.has(ref.path),"Katalog kaydı yazılmadan önce okunmalı.");
+          const group = reader.locations.get(ref.path);
+          if (!group) { writer[action](...args); return; }
+          let staged = changed.get(group.ref.path);
+          if (!staged) {
+            staged = {group,rows:Object.assign(Object.create(null),group.data?.rows)};
+            changed.set(group.ref.path,staged);
+          }
+          const before = staged.rows[ref.id];
+          if (action === "delete") staged.rows[ref.id] = {gloPackRemoved:true};
+          else {
+            const merge = action === "update" || options?.merge;
+            const old = merge && !before?.gloPackRemoved ? before : null;
+            staged.rows[ref.id] = {...old,...data};
+          }
+        };
+        const adapter = {get:reader.get,set:(ref,data,options) => update("set",ref,data,options),update:(ref,data) => update("update",ref,data),delete:ref => update("delete",ref)};
+        const result = await operation(adapter);
+        for (const {group,rows} of changed.values()) gloPackedWriteNode(writer,group.kind,group.prefix,rows,routes);
+        return {result,routes};
+      }).then(({result,routes}) => {
+        if (generation === gloViewGeneration) gloRememberPackedRoutes(routes);
+        return result;
+      });
+    }
+    function gloRememberPackedRoutes(routes) {
+      const changed = new Map();
+      for (const {kind,id,physical} of routes) {
+        gloPackedRoutes.set(gloPackedRouteKey(kind,id),physical);
+        const collection = kind === "gloMaterials" ? "materials" : "recipes";
+        const cache = gloCatalogs.get(collection);
+        if (!cache) continue;
+        if (!changed.has(collection)) changed.set(collection,new Map());
+        changed.get(collection).set(id,physical);
+      }
+      for (const [kind,paths] of changed) {
+        const cache = gloCatalogs.get(kind);
+        const rows = [];
+        cache.items = cache.items.map(row => {
+          if (row._gloPacked == null || !paths.has(row.id) || row._gloPacked === paths.get(row.id)) return row;
+          const next = {...row,_gloPacked:paths.get(row.id)};
+          rows.push(next);
+          return next;
+        });
+        if (rows.length) void gloDiskWrite(kind,cache,rows,[]);
+      }
+    }
+    async function gloPackLegacyPresence(kind,ids) {
+      const fields = [...new Set(ids)], known = new Map(fields.map(id => [id,false]));
+      if (!fields.length) return known;
+      const batches = [];
+      for (let index=0;index<fields.length;index+=30) batches.push(fields.slice(index,index+30));
+      const source = collection(db,kind);
+      for (let index=0;index<batches.length;index+=6) {
+        const snapshots = await Promise.all(batches.slice(index,index+6).map(group => getDocsFromServer(query(source,where(documentId(),"in",group)))));
+        for (const result of snapshots) for (const row of result.docs) known.set(row.id,true);
+      }
+      return known;
+    }
+    function gloPackedCatalogRecords(documents) {
+      const legacy = new Map(), packed = new Map();
+      for (const row of documents) {
+        const data = row.data();
+        if (data.gloPacked !== 1 || !row.id.startsWith(gloPackedPrefix)) { legacy.set(row.id,data); continue; }
+        const prefix = row.id.slice(gloPackedPrefix.length);
+        for (const [id,value] of Object.entries(data.rows || {})) packed.set(id,{...value,_gloPacked:prefix,updatedAt:value.updatedAt || data.updatedAt});
+      }
+      return new Map([...packed,...legacy]);
+    }
+    function gloRecipeEnabled(recipe,product,group = recipe?._gloPacked) {
+      return !!product && !product.gloDeleting && (group != null ? product.gloCraftOverride !== false : product.craftable === true);
+    }
+
     const gloCatalogSchema = 1;
     const gloCatalogAuditMs = 7 * 86400000;
     const gloDocReads = new Map(), gloLocalReads = new Map(), gloLocalWrites = new Map();
@@ -10802,8 +10987,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloDocReads.set(key,task);
       return task;
     }
-    function getDoc(ref) { return gloReadOnce(firebaseGetDoc,"default",ref); }
-    function getDocFromServer(ref) { return gloReadOnce(firebaseGetDocFromServer,"server",ref); }
+    function getDoc(ref) { return gloPackedKind(ref) ? gloPackedReader(r => gloReadOnce(firebaseGetDoc,"default",r)).get(ref) : gloReadOnce(firebaseGetDoc,"default",ref); }
+    function getDocFromServer(ref) { return gloPackedKind(ref) ? gloPackedReader(r => gloReadOnce(firebaseGetDocFromServer,"server",r)).get(ref) : gloReadOnce(firebaseGetDocFromServer,"server",ref); }
 
     function gloDiskOpen() {
       if (gloCatalogDisk) return gloCatalogDisk;
@@ -10911,16 +11096,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const full = !previous?.audit || previous.forceFull || Date.now() - previous.audit >= gloCatalogAuditMs;
       const purgeSeqAtRead = gloCatalogPurgeState?.seq || 0;
       const base = collection(db,gloCollections[kind]);
-      const materialState = kind === "materials" ? await getDocFromServer(gloImportVersionRef) : null;
-      const materialVersion = materialState ? gloImportVersion(materialState,kind) : null;
-      if (generation !== gloViewGeneration) return [];
-      if (!refresh && !full && kind === "materials" && previous.importVersion === materialVersion) {
-        previous.time = Date.now(); void gloDiskWrite(kind,previous,[],[]); return previous.items;
-      }
-      const patch = !full && materialState && previous.importVersion === materialVersion-1 ? materialState.data()?.materialsPatch : null;
-      const exact = Array.isArray(patch) && patch.every(id => typeof id === "string" && id && !id.includes("/"));
+
       // Repeat the inclusive final timestamp so writes sharing that server timestamp cannot be missed.
-      const records = exact ? await gloReadCatalogIds(kind,patch) : new Map((await getDocsFromServer(full ? base : query(base,where("updatedAt",">=",Timestamp.fromMillis(previous.cursor || 0))))).docs.map(row => [row.id,row.data()]));
+      const snapshots = (await getDocsFromServer(full ? base : query(base,where("updatedAt",">=",Timestamp.fromMillis(previous.cursor || 0))))).docs;
+      const records = gloPackedCatalogRecords(snapshots);
       if (generation !== gloViewGeneration) return [];
       const current = gloCatalogs.get(kind);
       if (current && purgeSeqAtRead !== (gloCatalogPurgeState?.seq || 0)) return current.items;
@@ -10928,8 +11107,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const next = full ? new Map() : new Map(before);
       const changed = [], now = Date.now();
       let cursor = full ? 0 : previous.cursor || 0;
-      if (exact) for (const id of patch) if (!records.has(id)) next.delete(id);
+      for (const snapshot of snapshots) cursor = Math.max(cursor,Math.floor(snapshot.data().updatedAt?.toMillis?.() || 0));
       for (const [id,data] of records) {
+        if (data.gloPackRemoved) { next.delete(id); continue; }
         const row = {...data,id};
         const ms = row.updatedAt?.toMillis?.() || 0;
         cursor = Math.max(cursor,Math.floor(ms));
@@ -10938,7 +11118,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         next.set(row.id,row);
         if (!old || !gloSameFields(old,row) || Object.keys(old).length !== Object.keys(row).length) changed.push(row);
       }
-      const entry = {items:gloSortCatalog([...next.values()]),time:now,audit:full ? now : previous.audit,cursor,purgeSeq:full ? purgeSeqAtRead : current?.purgeSeq || 0,...(materialVersion != null ? {importVersion:materialVersion} : {})};
+      const entry = {items:gloSortCatalog([...next.values()]),time:now,audit:full ? now : previous.audit,cursor,purgeSeq:full ? purgeSeqAtRead : current?.purgeSeq || 0};
       const removed = [...before.keys()].filter(id => !next.has(id));
       gloCatalogs.set(kind,entry);
       void gloDiskWrite(kind,entry,changed,removed);
@@ -10951,6 +11131,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const byId = new Map(cache.items.map(row => [row.id,row])), changed = [];
       for (const item of items.filter(Boolean)) {
         const next = {...byId.get(item.id),...item};
+        if (item._gloPacked != null) next._gloPacked = gloPackedRoutes.get(gloPackedRouteKey(gloCollections[kind],item.id)) ?? item._gloPacked;
         byId.set(item.id,next); changed.push(next);
       }
       if (!changed.length) return;
@@ -10963,19 +11144,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function gloBumpImportVersion(tx,kind,ids) {
       tx.set(gloImportVersionRef,{[kind]:increment(1),[`${kind}At`]:serverTimestamp(),...(kind === "materials" ? {materialsPatch:ids || null} : {})},{merge:true});
     }
-    async function gloReadCatalogIds(kind,ids) {
+    async function gloReadCatalogIds(kind,ids,project = data => data) {
       const unique = [...new Set(ids)], groups = [];
       for (let start=0; start<unique.length; start+=30) groups.push(unique.slice(start,start+30));
       const collectionRef = collection(db,gloCollections[kind]), found = new Map();
       for (let index=0; index<groups.length; index+=6) {
         const results = await Promise.all(groups.slice(index,index+6).map(group => getDocsFromServer(query(collectionRef,where(documentId(),"in",group)))));
-        for (const result of results) for (const row of result.docs) found.set(row.id,row.data());
+        for (const result of results) for (const row of result.docs) found.set(row.id,project(row.data()));
       }
       return found;
     }
-    async function gloVersionedCatalogRead(kind,ids) {
+    async function gloVersionedCatalogRead(kind,ids,project) {
       const version = gloImportVersion(await getDocFromServer(gloImportVersionRef),kind);
-      return {version,records:await gloReadCatalogIds(kind,ids)};
+      return {version,records:await gloReadCatalogIds(kind,ids,project)};
     }
     function gloImportVersionChanged() { const error = Error("Katalog eşzamanlı değişti. Aktarımı yeniden dene."); error.gloVersionChanged = true; return error; }
 
@@ -11032,7 +11213,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloResetReadManagement() {
       gloNameQueue.clear(); gloNameAge.clear(); gloNameQueued = false;
-      gloLocalReads.clear(); gloDocReads.clear(); gloInvalidateWorkshopLists(); gloCleanupAt = 0;
+      gloLocalReads.clear(); gloDocReads.clear(); gloPackedRoutes.clear(); gloInvalidateWorkshopLists(); gloCleanupAt = 0;
     }
     const gloTicketListVisible = new Set();
     const gloStoreSections = new Set();
@@ -11087,6 +11268,117 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       for (const entry of gloWorkshopResults.values()) { const row=entry.items.find(item => item.id === id); if (row) Object.assign(row,patch); }
     }
 
+    async function gloImportPackedMaterials(rows,user,guard) {
+      const local = await gloHydrateCatalogue("materials");
+      let version = gloImportVersion(await getDocFromServer(gloImportVersionRef),"materials");
+      const cached = new Set(local?.items.map(row => gloImportKey("materials",row)));
+      if (local?.importVersion === version && rows.every(row => cached.has(row.key))) {
+        guard();
+        for (const row of rows) row.outcome = "Mevcut kayıt korundu; atlandı.";
+        return;
+      }
+      let catalog = await gloLoad("materials",!!local);
+      guard();
+      let existing = new Set(catalog.map(row => gloImportKey("materials",row)));
+      const entries = [];
+      for (const row of rows) {
+        if (existing.has(row.key)) { row.outcome = "Mevcut kayıt korundu; atlandı."; continue; }
+        const id = `glo_${await gloHash(row.key)}`;
+        entries.push({row,id,ref:doc(db,"gloMaterials",id),hash:gloPackedHash(id),bytes:gloPackedSize(row.data)+240});
+      }
+      function routes() {
+        const known = new Map(catalog.map(row => [row.id,row._gloPacked == null]));
+        for (const {id} of entries) if (!known.has(id)) known.set(id,false);
+        return new Map([["gloMaterials",known]]);
+      }
+      let prepared = routes();
+      entries.sort((a,b) => a.hash.localeCompare(b.hash));
+      for (const group of gloRestoreGroups(entries,528)) {
+        let result;
+        for (let attempt=0;attempt<3;attempt++) {
+          try {
+            result = await gloPackedTxn(db,async tx => {
+              const [state,...snapshots] = await Promise.all([tx.get(gloImportVersionRef),...group.map(entry => tx.get(entry.ref))]);
+              if (gloImportVersion(state,"materials") !== version) throw gloImportVersionChanged();
+              guard();
+              return group.map(({row,id,ref},index) => {
+                const info = snapshots[index];
+                if (info.exists() || existing.has(row.key)) return null;
+                const item = {...row.data,createdAtClient:Date.now()};
+                tx.set(ref,{...item,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:user});
+                return {...item,id,_gloPacked:info.pack};
+              });
+            },prepared);
+            break;
+          } catch (err) {
+            if (!err.gloVersionChanged || attempt === 2) throw err;
+            version = gloImportVersion(await getDocFromServer(gloImportVersionRef),"materials");
+            catalog = await gloLoad("materials",true);
+            existing = new Set(catalog.map(row => gloImportKey("materials",row)));
+            prepared = routes();
+          }
+        }
+        guard();
+        group.forEach(({row},index) => { row.outcome = result[index] ? "Eklendi." : "Mevcut kayıt korundu; atlandı."; });
+        const cache = gloCatalogs.get("materials");
+        if (cache) cache.importVersion = version;
+        gloCacheBatch("materials",result);
+      }
+      const cache = gloCatalogs.get("materials");
+      if (cache) { cache.importVersion = version; void gloDiskWrite("materials",cache,[],[]); }
+    }
+    async function gloPackedMaterialRecipes(id) {
+      const source = collection(db,"gloRecipes");
+      const [legacy,groups] = await Promise.all([
+        getDocsFromServer(query(source,where(new FieldPath("items",id),">",0))),
+        getDocsFromServer(query(source,where("materialIds","array-contains",id)))
+      ]);
+      const records = gloPackedCatalogRecords([...groups.docs,...legacy.docs]);
+      return {docs:[...records].filter(([,row]) => gloCount(row.items?.[id])).map(([key,row]) => gloPackedSnapshot(doc(db,"gloRecipes",key),row,row._gloPacked))};
+    }
+    async function gloRestorePackedMaterials(entries,user,guard,update) {
+      if (!entries.length) return;
+      const catalogue = new Map((await gloLoad("materials",true)).map(row => [row.id,row]));
+      const prepared = new Map([["gloMaterials",new Map(entries.map(row => [row.id,catalogue.has(row.id) && catalogue.get(row.id)._gloPacked == null]))]]);
+      const staged = entries.slice().sort((a,b) => gloPackedHash(a.id).localeCompare(gloPackedHash(b.id)));
+      const queue = gloRestoreGroups(staged,528);
+      for (let index=0;index<queue.length;index++) {
+        const group = queue[index];
+        let result;
+        try {
+          result = await gloPackedTxn(db,async tx => {
+            const refs = group.map(row => doc(db,"gloMaterials",row.id));
+            const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
+            guard();
+            let changedIdentity = false;
+            const changes = group.map((row,i) => {
+              const snapshot = snapshots[i], before = snapshot.data();
+              if (before?.gloDeleting) return ["Kalıcı silme sürüyor."];
+              if (before && !update) return ["Mevcut kayıt korundu."];
+              if (gloSameFields(before,row.data)) return ["Değişiklik yok."];
+              const packed = snapshot.pack != null;
+              const patch = {...row.data,updatedAt:serverTimestamp(),updatedBy:user};
+              if (before) tx.update(refs[i],patch);
+              else tx.set(refs[i],{...patch,createdAt:serverTimestamp(),createdAtClient:row.data.createdAtClient || Date.now()});
+              changedIdentity ||= !packed || !!before && Object.hasOwn(row.data,"title") && before.title !== row.data.title;
+              return ["Aktarıldı.",{...before,...row.data,id:row.id,...(packed ? {_gloPacked:snapshot.pack} : {})}];
+            });
+            if (changedIdentity) gloBumpImportVersion(tx,"materials");
+            return changes;
+          },prepared);
+        } catch (err) {
+          if (!err.gloPackedWriteLimit || group.length < 2) throw err;
+          const split = Math.ceil(group.length/2);
+          queue.splice(index,1,group.slice(0,split),group.slice(split));
+          index--;
+          continue;
+        }
+        guard();
+        group.forEach((row,i) => { row.outcome = result[i][0]; });
+        gloCacheBatch("materials",result.map(([,item]) => item));
+      }
+    }
+
     const gloLookFields = ["badge","badgeText","effect","glow","frame","label","limited","specialStyle","shine","inventoryStyle","tradeStyle"];
     const gloBadgeNames = { limited:"LIMITED",exclusive:"EXCLUSIVE",new:"YENİ",event:"ETKİNLİK",special:"ÖZEL",apex:"APEX" };
     const gloLookFrames = ["neon","gold","purple","ice"];
@@ -11138,8 +11430,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
     }
     function gloLookWrite(tx,snap,entries) {
+      const before = gloObject(snap.data()?.entries);
+      entries = Object.fromEntries(Object.entries(entries).filter(([id,value]) => JSON.stringify(before[id]) !== JSON.stringify(value)));
       if (!Object.keys(entries).length) return;
-      const record = { ...gloObject(snap.data()?.entries),...entries };
+      const record = {...before,...entries};
       gloRequire(new TextEncoder().encode(JSON.stringify(record)).length < 850000,"Görünüm kataloğu Firestore belge boyutu sınırına ulaştı.");
       tx.set(gloLookMapRef,{ entries },{merge:true});
     }
@@ -11395,6 +11689,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       else tx.set(statusDocRef,{ gloV2:{ effects } },{ merge:true });
     }
     async function gloImportRows(kind, rows, user, guard) {
+      if (kind === "materials") return gloImportPackedMaterials(rows,user,guard);
       let version = gloImportVersion(await getDocFromServer(gloImportVersionRef),kind);
       const local = await gloHydrateCatalogue(kind);
       let existing = new Set((await gloLoad(kind,local?.importVersion !== version)).map(row => gloImportKey(kind,row)));
@@ -11623,7 +11918,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!askAppConfirm(`${recipe.title || "Ürün"} üretilecek. Seçilen malzemeler ve ${formatPriceByCurrency(fee.price,fee.currency)} kullanılsın mı?`)) return;
       const intent = gloIntent(user,"craft",`${recipe.id}:${signature}`);
       try {
-        const changedProduct = await runTransaction(db, async tx => {
+        const changedProduct = await gloPackedTxn(db, async tx => {
           const balance = gloBalanceRef(user), result = doc(db,"gpInventory",`craft_${intent.id}`);
           const productRef = doc(db,"gpProducts",recipe.id), recipeRef = doc(db,"gloRecipes",recipe.id);
           const [balanceSnap, productSnap, recipeSnap, prior,...materialSnaps] = await Promise.all([tx.get(balance),tx.get(productRef),tx.get(recipeRef),tx.get(result),...Object.keys(selection).map(id => tx.get(doc(db,"gloMaterials",id)))]);
@@ -11631,7 +11926,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           guard();
           if (data.gloCraftOperation === intent.id || prior.exists()) return;
           const latest = recipeSnap.data(), product = productSnap.data();
-          gloRequire(latest?.active && !latest.gloDeleting && latest.signature === signature && gloSignature(latest.items) === signature && product?.craftable === true && !product.gloDeleting, "Tarif değişti veya üretime kapatıldı.");
+          gloRequire(latest?.active && !latest.gloDeleting && latest.signature === signature && gloSignature(latest.items) === signature && gloRecipeEnabled(latest,product,recipeSnap.pack), "Tarif değişti veya üretime kapatıldı.");
           gloRequire(materialSnaps.every(snap => snap.exists() && !snap.data().archived),"Tarifte kullanım dışı malzeme bulunuyor.");
           const current = gloFactoryFee(data,await gloLiveConfig(tx,data));
           guard();
@@ -11931,21 +12226,27 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function gloSaveMaterial(form,user,guard) {
       const selected = gloField(form,"material").value;
       const data = gloNormalizeImport("materials",{ title:gloField(form,"title").value,rarity:gloField(form,"rarity").value });
-      const catalog = await gloLoad("materials");
+      const original = gloFind("materials",selected);
+      const renamed = original && gloKey(original.title) !== gloKey(data.title);
+      const version = renamed ? gloImportVersion(await getDocFromServer(gloImportVersionRef),"materials") : null;
+      const catalog = await gloLoad("materials",!!renamed);
       gloRequire(!catalog.some(row => row.id !== selected && gloKey(row.title) === gloKey(data.title)),"Bu adla bir malzeme zaten var.");
-      const id = selected || `glo_${await gloHash(gloKey(data.title))}`;
+      const canonicalId = `glo_${await gloHash(gloKey(data.title))}`;
+      const id = selected || canonicalId;
       const ref = doc(db,"gloMaterials",id);
-      await runTransaction(db,async tx => {
-        const snap = await tx.get(ref);
+      await gloPackedTxn(db,async tx => {
+        const [snap,name,state] = await Promise.all([tx.get(ref),renamed && id !== canonicalId ? tx.get(doc(db,"gloMaterials",canonicalId)) : null,renamed ? tx.get(gloImportVersionRef) : null]);
+        if (state && gloImportVersion(state,"materials") !== version) throw gloImportVersionChanged();
+        gloRequire(!name?.exists() || gloKey(name.data().title) !== gloKey(data.title),"Bu adla bir malzeme zaten var.");
         guard();
         gloRequire(!snap.data()?.gloDeleting,"Malzeme kalıcı silme işleminde.");
         gloRequire(selected ? snap.exists() : !snap.exists(),selected ? "Malzeme artık bulunamıyor." : "Bu malzeme zaten var.");
         if (snap.exists() && gloSameFields(snap.data(),data)) return;
         tx.set(ref,{ ...data,updatedAt:serverTimestamp(),updatedBy:user,...(selected ? {} : { createdAt:serverTimestamp() }) },{ merge:true });
-        gloBumpImportVersion(tx,"materials",[id]);
+        if (snap.exists() && (snap.pack == null || gloKey(snap.data().title) !== gloKey(data.title))) gloBumpImportVersion(tx,"materials",[id]);
       });
       guard();
-      gloCache("materials",{ ...data,id });
+      gloCache("materials",{ ...data,id,...(!selected ? {_gloPacked:true} : {}) });
       gloRefreshOptions();
       gloField(form,"material").value = id;
       gloEl("gloMaterialArchiveBtn").disabled = false;
@@ -12004,7 +12305,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const field = equipment ? "gloEquipmentGrant" : "gloMaterialGrant";
       let title;
       try {
-        title = await runTransaction(db,async tx => {
+        title = await gloPackedTxn(db,async tx => {
           const ref = gloBalanceRef(user);
           const [snap,record] = await Promise.all([tx.get(ref),tx.get(doc(db,equipment ? "gloEquipment" : "gloMaterials",id))]);
           gloRequire(await gloExistingAccount(snap,user,tx),"Kullanıcı hesabı bulunamadı.");
@@ -12062,7 +12363,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloRequire(total <= 8 && (!active || total > 0),"Etkin bir tarifte toplam 1–8 malzeme olmalı.");
       const recipe = doc(db,"gloRecipes",id), product = doc(db,"gpProducts",id);
       const signatureKey = signature && await gloHash(signature);
-      const result = await runTransaction(db,async tx => {
+      const result = await gloPackedTxn(db,async tx => {
         const [productSnap,recipeSnap,...materialSnaps] = await Promise.all([tx.get(product),tx.get(recipe),...Object.keys(items).map(key => tx.get(doc(db,"gloMaterials",key)))]);
         const previous = recipeSnap.data(), oldKey = previous?.signatureKey;
         const nextRef = active && doc(db,"gloRecipeKeys",signatureKey), oldRef = previous?.active && oldKey && oldKey !== signatureKey ? doc(db,"gloRecipeKeys",oldKey) : !active && previous?.active && oldKey ? doc(db,"gloRecipeKeys",oldKey) : null;
@@ -12074,14 +12375,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         gloRequire(!next?.exists() || next.data().productId === id,"Aynı malzeme birleşimi başka bir etkin tarifte kullanılıyor.");
         const data = { title:productSnap.data().title || "Ürün",items,signature,signatureKey,active,stockLinked };
         if (old?.data()?.productId === id) tx.delete(oldRef);
-        if (nextRef) tx.set(nextRef,{ productId:id });
-        tx.set(recipe,{ ...data,updatedAt:serverTimestamp(),updatedBy:user });
-        if (productSnap.data().craftable !== active) tx.update(product,{craftable:active,updatedAt:serverTimestamp()});
-        return { ...data,id };
+        if (nextRef && !next?.exists()) tx.set(nextRef,{ productId:id });
+        if (!gloSameFields(previous,data)) tx.set(recipe,{...data,updatedAt:serverTimestamp(),updatedBy:user});
+        const productData = productSnap.data();
+        if (recipeSnap.pack == null ? productData.craftable !== active : active && productData.gloCraftOverride === false) tx.update(product,{craftable:active,gloCraftOverride:active,updatedAt:serverTimestamp()});
+        return {...data,id,...(recipeSnap.pack != null ? {_gloPacked:recipeSnap.pack} : {})};
       });
       guard();
       gloCache("recipes",result);
-      gloCache("products",{ id,craftable:active });
+      if (result._gloPacked == null) gloCache("products",{id,craftable:active});
+      else if (active && gloFind("products",id)?.gloCraftOverride === false) gloCache("products",{id,gloCraftOverride:true});
       gloRenderRecipeAdmin();
       return active ? "Tarif kaydedildi ve üretime açıldı." : "Ürün üretime kapatıldı.";
     }
@@ -12523,12 +12826,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const archived = !item.archived;
       if (!askAppConfirm(`${item.title} ${archived ? "arşivlensin" : "arşivden çıkarılsın"} mı?`)) return;
       const ref = doc(db,"gloMaterials",id);
-      await runTransaction(db,async tx => {
-        const latest = (await tx.get(ref)).data();
+      await gloPackedTxn(db,async tx => {
+        const snapshot = await tx.get(ref), latest = snapshot.data();
         guard();
         gloRequire(latest && !latest.gloDeleting && !!latest.archived === !!item.archived,"Malzeme durumu değişti veya kalıcı silme sürüyor. Paneli yenile.");
         tx.update(ref,{archived,updatedAt:serverTimestamp(),updatedBy:user});
-        gloBumpImportVersion(tx,"materials",[id]);
+        if (snapshot.pack == null) gloBumpImportVersion(tx,"materials",[id]);
       });
       guard();
       gloCache("materials",{id,archived});
@@ -12539,7 +12842,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!isAdmin || !gloOpen("gloFactoryAdmin")) return;
       gloEl("gloAdminRecipes").innerHTML = gloCatalog("recipes").map(recipe => {
         const product = gloFind("products",recipe.id);
-        const state = !product ? "Ürün kaydı yok" : `${!recipe.active || product.craftable !== true ? "Üretime kapalı" : "Üretime açık"}${product.isArchived ? " · Mağaza arşivinde" : ""}`;
+        const state = !product ? "Ürün kaydı yok" : `${!recipe.active || !gloRecipeEnabled(recipe,product) ? "Üretime kapalı" : "Üretime açık"}${product.isArchived ? " · Mağaza arşivinde" : ""}`;
         const items = Object.entries(gloObject(recipe.items)).map(([id,count]) => `${gloName(id)} ×${count}${gloMaterialAvailable(id) ? "" : " (kullanılamıyor)"}`).join(" · ");
         return `<div class="glo-row"${gloLookProps(product)}><span><strong>${escapeHtml(product?.title || recipe.title)}</strong>${gloLookBadges(product)}<br><small class="muted">${state}${recipe.stockLinked ? " · Mağaza stoğuna bağlı" : ""}${items ? ` · ${escapeHtml(items)}` : ""}</small></span>${product ? `<button type="button" class="btn secondary" data-glo-action="recipeEdit" data-id="${escapeHtml(recipe.id)}">Tarifi düzenle</button>` : ""}</div>`;
       }).join("") || gloEmpty("Henüz kayıtlı tarif yok.");
@@ -12570,7 +12873,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (error) return "Ürün doğrulanamadı. Yenilemeyi dene.";
       if (product === undefined) return "Ürün ve stok doğrulanıyor…";
       if (!product) return "Ürün kaydı bulunamadı.";
-      if (product.craftable !== true) return "Üretime kapalı.";
+      if (!gloRecipeEnabled(recipe,product)) return "Üretime kapalı.";
       return recipe.stockLinked && gloStock(product) <= 0 ? "Bağlı mağaza stoğu tükendi." : "";
     }
 
@@ -12582,6 +12885,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       actionValue:["actionValue"],boxRewards:["boxRewards"],rewardFileDataUrl:["rewardFileUrl","actionType"],rewardFileName:["rewardFileName","rewardFileUrl","actionType"]
     };
     const gloUpdateLabels = {
+      gloCraftOverride:"Tarif üretim izni",
       title:"Ad",description:"Açıklama",itemCategory:"Kategori",currency:"Para birimi",stock:"Stok",priceGp:"Satış fiyatı",price:"Satış fiyatı",discounted:"İndirim",discountPriceGp:"İndirimli fiyat",importGpPrice:"GP fiyatı",importUpPrice:"UP fiyatı",imageDataUrl:"Görsel",isActive:"Satış durumu",isArchived:"Arşiv durumu",active:"Aktiflik",craftable:"Üretilebilirlik",isInventoryItem:"Envanter",consumeOnUse:"Kullanımda tüket",actionType:"Kullanım türü",actionValue:"Kullanım metni",boxRewards:"Kutu ödülleri",rewardFileDataUrl:"Ödül dosyası",rewardFileName:"Ödül dosyası adı",icon:"İkon",rarity:"Nadirlik",benefit:"Avantaj",amount:"Miktar",advantages:"Avantajlar",behavior:"Davranış dosyası",gloVisual:"Rozet ve efektler"
     };
     function gloPartialImport(kind,row,existing) {
@@ -12621,6 +12925,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (data.actionType !== "file" && !fields.actionType) keys = keys.filter(field => !field.startsWith("rewardFile"));
       }
       const updated = { ...Object.fromEntries([...new Set(keys)].filter(name => data[name] !== undefined && !gloLookFields.includes(name)).map(name => [name,data[name]])),...gloLookInput(fields,old.gloVisual) };
+      if (kind === "products" && Object.hasOwn(fields,"craftable")) updated.gloCraftOverride = updated.craftable;
       const changes = Object.fromEntries(Object.entries(updated).filter(([name,value]) => JSON.stringify(old[name]) !== JSON.stringify(value)));
       gloRequire(!existing.some(entry => entry.id !== old.id && gloImportKey(kind,{ ...old,...changes }) === gloImportKey(kind,entry)),"Yeni ad ve kategori başka bir kayda ait.");
       return { key:old.id,id:old.id,title:changes.title || old.title,targetKey:gloImportKey(kind,{ ...old,...changes }),data:changes,before:Object.fromEntries(Object.keys(changes).map(name => [name,old[name]])),selected:false,
@@ -12635,9 +12940,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return text.startsWith("data:") ? "Mevcut gömülü dosya" : text.length > 140 ? text.slice(0,140) + "…" : text;
     }
     async function gloUpdateImportedRows(kind,entries,user,guard) {
-      for (let start = 0; start < entries.length; start += 100) {
-        const group = entries.slice(start,start+100), refs = group.map(row => doc(db,gloCollections[kind],row.id));
-        const results = await runTransaction(db,async tx => {
+      const size = kind === "materials" ? 360 : 100;
+      if (kind === "materials") entries = entries.slice().sort((a,b) => gloPackedHash(a.id).localeCompare(gloPackedHash(b.id)));
+      for (let start = 0; start < entries.length; start += size) {
+        const group = entries.slice(start,start+size), refs = group.map(row => doc(db,gloCollections[kind],row.id));
+        const results = await gloPackedTxn(db,async tx => {
           const docs = await Promise.all(refs.map(ref => tx.get(ref)));
           const status = kind === "equipment" ? await tx.get(statusDocRef) : null;
           const lookDoc = kind === "products" && group.some(row => Object.hasOwn(row.data,"gloVisual")) ? await tx.get(gloLookMapRef) : null;
@@ -12650,14 +12957,21 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             if (old.gloDeleting) return "Kalıcı silme sürüyor.";
             if (!Object.keys(row.before).every(key => JSON.stringify(old[key]) === JSON.stringify(row.before[key]))) return "Kayıt değişti. Yeni önizleme oluştur.";
             if (kind === "equipment" && old.archived && row.data.active === true) return "Ekipman arşivde.";
-            tx.update(refs[index],{ ...row.data,updatedAt:serverTimestamp(),updatedAtClient:Date.now(),updatedBy:user });
+            if (gloSameFields(old,row.data)) return "Değişiklik yok.";
+            const override = kind === "products" && Object.hasOwn(row.data,"craftable") ? {gloCraftOverride:row.data.craftable} : {};
+            tx.update(refs[index],{ ...row.data,...override,updatedAt:serverTimestamp(),updatedAtClient:Date.now(),updatedBy:user });
             if (status) effects[row.id] = gloGearEntry({...old,...row.data});
             if (lookDoc && Object.hasOwn(row.data,"gloVisual")) looks[row.id] = gloProductLookEntry({...old,...row.data});
             return "Güncellendi.";
           });
           if (status) gloWriteEffects(tx,status,config,effects);
           if (lookDoc) gloLookWrite(tx,lookDoc,looks);
-          if (results.includes("Güncellendi.")) gloBumpImportVersion(tx,kind,group.filter((row,index) => results[index] === "Güncellendi.").map(row => row.id));
+          const identityChanges = docs.some((snap,index) => {
+            if (results[index] !== "Güncellendi.") return false;
+            const patch = group[index].data;
+            return kind === "materials" ? snap.pack == null || Object.hasOwn(patch,"title") : Object.hasOwn(patch,"title") || Object.hasOwn(patch,"itemCategory");
+          });
+          if (identityChanges) gloBumpImportVersion(tx,kind);
           return results;
         });
         guard();
@@ -12747,6 +13061,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     async function gloPrepareRecipeRows(input, products, materials, recipes) {
       const productIndex = gloNameIndex(products), materialIndex = gloNameIndex(materials), current = new Map(recipes.map(row => [row.id,row]));
+      const activeSignatures = new Map(recipes.filter(row => row.active).map(row => [row.signature,row]));
       const seen = new Set(), signatures = new Set(), result = [];
       for (const [i,row] of input.entries()) {
         try {
@@ -12765,7 +13080,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           gloRequire(!active || !signatures.has(signature),"Aynı malzemeler dosyada birden fazla etkin ürüne bağlanmış.");
           const previous = current.get(id);
           gloRequire(!previous?.gloDeleting,"Tarif kalıcı silme işleminde.");
-          const conflict = recipes.find(recipe => recipe.id !== id && recipe.active && recipe.signature === signature);
+          const indexed = activeSignatures.get(signature);
+          const conflict = indexed?.id !== id ? indexed : null;
           gloRequire(!active || !conflict,`Bu malzemeler ${conflict?.title || "başka bir ürün"} tarifine bağlı.`);
           const fields = Object.fromEntries(gloRecipeExtras.filter(key => Object.hasOwn(row,key)).map(key => [key,row[key]]));
           let productPatch;
@@ -12793,73 +13109,111 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function gloCommitRecipeRows(entries,user,guard,update) {
       if (!entries.length) return;
       const materialIds = [...new Set(entries.flatMap(row => Object.keys(row.items)))];
-      let materialState = await gloVersionedCatalogRead("materials",materialIds);
-      const staged = entries.map(row => ({row,bytes:new TextEncoder().encode(JSON.stringify(row.productPatch || {})).length+1300}));
-      for (const batch of gloRestoreGroups(staged,48)) {
+      const materialCatalogue = new Map((await gloLoad("materials")).map(row => [row.id,row]));
+      const materialRoutes = new Map(materialIds.map(id => [id,materialCatalogue.get(id)?._gloPacked == null && materialCatalogue.has(id)]));
+      const legacyMaterials = materialIds.filter(id => materialRoutes.get(id));
+      let materialState = legacyMaterials.length ? await gloVersionedCatalogRead("materials",legacyMaterials) : null;
+      const [legacyRecipes,legacyKeys] = await Promise.all([
+        gloPackLegacyPresence("gloRecipes",entries.map(row => row.id)),
+        gloPackLegacyPresence("gloRecipeKeys",entries.filter(row => row.active).map(row => row.signatureKey))
+      ]);
+      const prepared = new Map([["gloRecipes",legacyRecipes],["gloRecipeKeys",legacyKeys],["gloMaterials",materialRoutes]]);
+      const staged = entries.map(row => ({row,hash:gloPackedHash(row.id),bytes:gloPackedSize(row.productPatch || {})+1000+(row.product?.imageDataUrl?.length || 0)+(row.product?.rewardFileDataUrl?.length || 0)}));
+      staged.sort((a,b) => a.hash.localeCompare(b.hash));
+      const readOnlyProducts = staged.every(({row}) => row.product && !row.previous && !row.rawRestore && !Object.keys(row.productPatch || {}).length && row.product.gloCraftOverride !== false);
+      const maxRows = readOnlyProducts ? 1000 : 240;
+      const queue = gloRestoreGroups(staged,maxRows);
+      for (let index=0;index<queue.length;index++) {
+        const batch = queue[index];
         const group = batch.map(({row}) => row);
         let result;
-        for (let attempt=0; attempt<3; attempt++) {
-          try { result = await runTransaction(db,async tx => {
-          const refs = group.map(row => ({
-            row,product:doc(db,"gpProducts",row.id),recipe:doc(db,"gloRecipes",row.id),key:doc(db,"gloRecipeKeys",row.signatureKey),
-            materials:Object.keys(row.items)
-          }));
-          const needsLook = group.some(row => row.product && Object.hasOwn(row.productPatch || {},"gloVisual"));
-          const reads = await gloMemoReads(tx,[gloImportVersionRef,...refs.flatMap(({product,recipe,key}) => [product,recipe,key]),...(needsLook ? [gloLookMapRef] : [])]);
-          if (gloImportVersion(reads.get(gloImportVersionRef.path),"materials") !== materialState.version) throw gloImportVersionChanged();
-          const oldKeys = await gloMemoReads(tx,refs.map(({recipe,key}) => {
-            const old = reads.get(recipe.path).data();
-            return old?.active && old.signatureKey && old.signatureKey !== key.id ? doc(db,"gloRecipeKeys",old.signatureKey) : null;
-          }));
-          guard();
-          const looks = {};
-          let created = false;
-          const outcomes = refs.map(({row,product,recipe,key,materials}) => {
-            const before = reads.get(product.path).data(), previous = reads.get(recipe.path).data(), indexed = reads.get(key.path).data();
-            if (previous && !update) return "Mevcut tarif korundu.";
-            if (before?.gloDeleting || previous?.gloDeleting) return "Kalıcı silme sürüyor.";
-            if (!row.rawRestore && update && (!!previous !== !!row.previous || previous && !gloSameFields(previous,{signature:row.previous.signature,active:row.previous.active,stockLinked:row.previous.stockLinked}))) return "Tarif önizlemeden sonra değişti.";
-            if (!!row.product !== !!before && !row.rawRestore) return "Ürün değişti. Önizlemeyi yenile.";
-            if (!before && !row.productPatch) return "Ürün bulunamadı.";
-            if (materials.some(id => {
-              const material = materialState.records.get(id);
-              return !material || !row.rawRestore && material.archived || material.gloDeleting;
-            })) return "Malzeme değişti. Önizlemeyi yenile.";
-            if (row.active && indexed && indexed.productId !== row.id) return "Bu malzemeler başka bir etkin tarife bağlı.";
-            const data = {title:before?.title || row.title,items:row.items,signature:row.signature,signatureKey:row.signatureKey,active:row.active,stockLinked:row.stockLinked};
-            const patch = row.productPatch || {};
-            if (gloSameFields(previous,data) && gloSameFields(before,{...patch,craftable:row.active}) && (!row.active || indexed?.productId === row.id)) return "Değişiklik yok.";
-            if (previous?.active && previous.signatureKey && (previous.signatureKey !== key.id || !row.active)) {
-              const old = previous.signatureKey === key.id ? reads.get(key.path) : oldKeys.get(`gloRecipeKeys/${previous.signatureKey}`);
-              if (old?.data()?.productId === row.id) tx.delete(old.ref);
+        for (let attempt=0;attempt<3;attempt++) {
+          try {
+            // These products are only attachment targets. The version fences creation, rename and deletion.
+            const targets = readOnlyProducts ? await gloVersionedCatalogRead("products",group.map(row => row.id),row => ({
+              title:row.title,gloDeleting:row.gloDeleting,gloCraftOverride:row.gloCraftOverride
+            })) : null;
+            result = await gloPackedTxn(db,async tx => {
+              const refs = group.map(row => ({
+                row,product:doc(db,"gpProducts",row.id),recipe:doc(db,"gloRecipes",row.id),key:row.active ? doc(db,"gloRecipeKeys",row.signatureKey) : null
+              }));
+              const needsLook = refs.some(({row}) => row.product && Object.hasOwn(row.productPatch || {},"gloVisual"));
+              const currentMaterials = [...new Set(group.flatMap(row => Object.keys(row.items)))].filter(id => !materialRoutes.get(id));
+              const reads = await gloMemoReads(tx,[
+                materialState || targets ? gloImportVersionRef : null,
+                ...currentMaterials.map(id => doc(db,"gloMaterials",id)),
+                ...refs.flatMap(({product,recipe,key}) => [targets ? null : product,recipe,key]),
+                needsLook ? gloLookMapRef : null
+              ]);
+              if (materialState && gloImportVersion(reads.get(gloImportVersionRef.path),"materials") !== materialState.version) throw gloImportVersionChanged();
+              if (targets && gloImportVersion(reads.get(gloImportVersionRef.path),"products") !== targets.version) throw gloImportVersionChanged();
+              const oldKeys = await gloMemoReads(tx,refs.map(({recipe,key}) => {
+                const old = reads.get(recipe.path).data();
+                return old?.active && old.signatureKey && old.signatureKey !== key?.id ? doc(db,"gloRecipeKeys",old.signatureKey) : null;
+              }));
+              guard();
+              const looks = {};
+              let created = false;
+              const outcomes = refs.map(({row,product,recipe,key}) => {
+                const stored = reads.get(recipe.path), before = targets ? targets.records.get(row.id) : reads.get(product.path).data(), previous = stored.data();
+                const packed = stored.pack != null;
+                const indexed = key && reads.get(key.path).data();
+                if (previous && !update) return ["Mevcut tarif korundu."];
+                if (before?.gloDeleting || previous?.gloDeleting) return ["Kalıcı silme sürüyor."];
+                if (targets && before?.gloCraftOverride === false) return ["Üretim izni değişti. Önizlemeyi yenile."];
+                if (!row.rawRestore && update && (!!previous !== !!row.previous || previous && !gloSameFields(previous,{signature:row.previous.signature,active:row.previous.active,stockLinked:row.previous.stockLinked}))) return ["Tarif önizlemeden sonra değişti."];
+                if (!!row.product !== !!before && !row.rawRestore) return ["Ürün değişti. Önizlemeyi yenile."];
+                if (!before && !row.productPatch) return ["Ürün bulunamadı."];
+                if (Object.keys(row.items).some(id => {
+                  const material = materialRoutes.get(id) ? materialState.records.get(id) : reads.get(`gloMaterials/${id}`)?.data();
+                  return !material || !row.rawRestore && material.archived || material.gloDeleting;
+                })) return ["Malzeme değişti. Önizlemeyi yenile."];
+                if (row.active && indexed && indexed.productId !== row.id) return ["Bu malzemeler başka bir etkin tarife bağlı."];
+                const data = {title:before?.title || row.title,items:row.items,signature:row.signature,signatureKey:row.signatureKey,active:row.active,stockLinked:row.stockLinked};
+                const patch = {...row.productPatch};
+                if (before && !packed && !targets) patch.craftable = row.active;
+                if (before && packed && row.active && before.gloCraftOverride === false) patch.gloCraftOverride = true;
+                const sameRecipe = gloSameFields(previous,data), sameProduct = before && gloSameFields(before,patch);
+                if (sameRecipe && sameProduct && (!row.active || indexed?.productId === row.id)) return ["Değişiklik yok."];
+                if (previous?.active && previous.signatureKey && previous.signatureKey !== key?.id) {
+                  const old = oldKeys.get(`gloRecipeKeys/${previous.signatureKey}`);
+                  if (old?.data()?.productId === row.id) tx.delete(old.ref);
+                }
+                if (key && !indexed) tx.set(key,{productId:row.id});
+                if (!sameRecipe) tx.set(recipe,{...data,updatedAt:serverTimestamp(),updatedBy:user});
+                if (!before) {
+                  tx.set(product,{...patch,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdAtClient:Date.now(),updatedBy:user});
+                  created = true;
+                } else if (!sameProduct) tx.update(product,{...patch,updatedAt:serverTimestamp()});
+                if (before && !sameProduct && Object.hasOwn(patch,"gloVisual")) looks[row.id] = gloProductLookEntry({...before,...patch});
+                return [before ? "Tarif kaydedildi." : "Ürün arşivde oluşturuldu ve tarif kaydedildi.",{...data,id:row.id,...(packed ? {_gloPacked:stored.pack} : {})},targets ? null : {...before,...patch,id:row.id}];
+              });
+              if (needsLook) gloLookWrite(tx,reads.get(gloLookMapRef.path),looks);
+              if (created) gloBumpImportVersion(tx,"products");
+              return outcomes;
+            },prepared);
+            break;
+          } catch(err) {
+            if (err.gloPackedWriteLimit && batch.length > 1) {
+              const split = Math.ceil(batch.length/2);
+              queue.splice(index,1,batch.slice(0,split),batch.slice(split));
+              index--;
+              break;
             }
-            if (row.active && !indexed) tx.set(key,{productId:row.id});
-            if (!gloSameFields(previous,data)) tx.set(recipe,{...data,updatedAt:serverTimestamp(),updatedBy:user});
-            if (!before) { tx.set(product,{...patch,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdAtClient:Date.now(),updatedBy:user}); created = true; }
-            else if (!gloSameFields(before,{...patch,craftable:row.active})) tx.update(product,{...patch,craftable:row.active,updatedAt:serverTimestamp()});
-            if (before && Object.hasOwn(patch,"gloVisual")) looks[row.id] = gloProductLookEntry({...before,...patch});
-            return before ? "Tarif kaydedildi." : "Ürün arşivde oluşturuldu ve tarif kaydedildi.";
-          });
-          if (needsLook) gloLookWrite(tx,reads.get(gloLookMapRef.path),looks);
-          if (created) gloBumpImportVersion(tx,"products");
-          return outcomes;
-          }); break; }
-          catch(err) {
             if (!err.gloVersionChanged || attempt === 2) throw err;
-            materialState = await gloVersionedCatalogRead("materials",materialIds);
+            if (legacyMaterials.length) materialState = await gloVersionedCatalogRead("materials",legacyMaterials);
             guard();
           }
         }
+        if (!result) continue;
         guard();
-        group.forEach((row,index) => {
-          row.outcome = result[index];
-        });
-        const saved = group.filter(row => row.outcome.includes("kaydedildi"));
-        gloCacheBatch("recipes",saved.map(row => ({id:row.id,title:row.title,items:row.items,signature:row.signature,signatureKey:row.signatureKey,active:row.active,stockLinked:row.stockLinked})));
-        gloCacheBatch("products",saved.map(row => ({id:row.id,title:row.title,...row.productPatch,craftable:row.active})));
-        for (const row of saved) gloRecipeProductCache.delete(row.id);
+        group.forEach((row,index) => { row.outcome = result[index][0]; });
+        gloCacheBatch("recipes",result.map(([,row]) => row));
+        gloCacheBatch("products",result.map(([, ,product]) => product));
+        for (const [,row] of result) if (row) gloRecipeProductCache.delete(row.id);
       }
     }
+
     function gloRenderRecipeImport() {
       const panel = gloEl("gloRecipeImport");
       const ingredients = items => Object.entries(gloObject(items)).map(([id,count]) => `${gloName(id)} ×${count}`).join(", ");
@@ -12886,7 +13240,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const rows = gloRecipeImportDraft.filter(row => !row.error && !row.outcome && (!row.previous || update));
       if (!rows.length || !askAppConfirm(`${rows.length} tarif için aktarım başlasın mı?${update ? " Eşleşen mevcut tarifler güncellenebilir." : ""}`)) return;
       await gloRun("recipe-apply",panel,button,async (user,guard) => {
-        for (const row of rows) if (row.previous && row.product?.craftable === row.active && !Object.keys(row.productPatch || {}).length && gloSameFields(row.previous,{signature:row.signature,active:row.active,stockLinked:row.stockLinked})) row.outcome = "Değişiklik yok.";
+        for (const row of rows) if (row.previous && (row.previous._gloPacked != null ? row.product?.gloCraftOverride !== false || !row.active : row.product?.craftable === row.active) && !Object.keys(row.productPatch || {}).length && gloSameFields(row.previous,{signature:row.signature,active:row.active,stockLinked:row.stockLinked})) row.outcome = "Değişiklik yok.";
         await gloCommitRecipeRows(rows.filter(row => !row.outcome),user,guard,update);
         const count = rows.filter(row => row.outcome?.includes("kaydedildi")).length;
         gloRefreshOptions(); gloRenderRecipeAdmin();
@@ -12898,7 +13252,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     const gloFileKinds = {products:"Bütün mağaza ürünleri",archive:"Arşiv ürünleri",boxes:"Kutular",materials:"Üretim malzemeleri",equipment:"Ekipmanlar",recipes:"Üretim tarifleri",behaviors:"Ekipman davranış dosyaları",all:"Birleşik katalog"};
     const gloFileCollections = ["products","materials","equipment","recipes"];
     const gloFileFields = {
-      products:["title","description","itemCategory","currency","priceGp","priceUp","stock","discounted","discountPriceGp","isActive","isArchived","craftable","isInventoryItem","consumeOnUse","actionType","actionValue","boxRewards","imageDataUrl","imageName","imageMime","rewardFileDataUrl","rewardFileName","importGpPrice","importUpPrice","tradable","tradeable","sellable","createdAtClient","gloVisual"],
+      products:["title","description","itemCategory","currency","priceGp","priceUp","stock","discounted","discountPriceGp","isActive","isArchived","craftable","gloCraftOverride","isInventoryItem","consumeOnUse","actionType","actionValue","boxRewards","imageDataUrl","imageName","imageMime","rewardFileDataUrl","rewardFileName","importGpPrice","importUpPrice","tradable","tradeable","sellable","createdAtClient","gloVisual"],
       materials:["title","rarity","archived","gloVisual","createdAtClient"],
       equipment:["title","description","icon","rarity","currency","price","stock","active","archived","benefit","amount","advantages","behavior","gloVisual","createdAtClient"],
       recipes:["title","items","active","stockLinked","signature","signatureKey"],
@@ -12985,7 +13339,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (data.benefit !== undefined) gloRequire(Object.hasOwn(gloBenefits,data.benefit),"Ekipman avantajı geçersiz.");
       }
       if (data.stock !== undefined) data.stock = gloInt(data.stock,"Stok",0,1000000000);
-      for (const key of ["active","archived","isActive","isArchived","craftable","isInventoryItem","consumeOnUse","discounted","tradable","tradeable","sellable","stockLinked"]) if (data[key] !== undefined) data[key] = gloBool(data[key],key,false);
+      for (const key of ["active","archived","isActive","isArchived","craftable","isInventoryItem","consumeOnUse","discounted","tradable","tradeable","sellable","stockLinked","gloCraftOverride"]) if (data[key] !== undefined) data[key] = gloBool(data[key],key,false);
       const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
       gloRequire(bytes < 1000000,"Kayıt Firebase belge boyutu sınırını aşıyor.");
       return {kind,id,data,title:data.title || id,bytes};
@@ -13016,10 +13370,11 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return groups;
     }
     async function gloRestoreBundle(rows,user,guard,update) {
-      for (const kind of ["materials","products","equipment","behaviors"]) {
+      await gloRestorePackedMaterials(rows.filter(row => row.kind === "materials" && !row.error && !row.outcome),user,guard,update);
+      for (const kind of ["products","equipment","behaviors"]) {
         const source = gloFileSource(kind);
         for (const group of gloRestoreGroups(rows.filter(row => row.kind === kind && !row.error && !row.outcome))) {
-          const result = await runTransaction(db,async tx => {
+          const result = await gloPackedTxn(db,async tx => {
             const refs = group.map(row => doc(db,gloCollections[source],row.id));
             const looksNeeded = source === "products" && group.some(row => Object.hasOwn(row.data,"gloVisual"));
             const reads = await gloMemoReads(tx,[...refs,source === "equipment" ? statusDocRef : null,looksNeeded ? gloLookMapRef : null]);
@@ -13032,7 +13387,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
               if (before && !update && (kind !== "behaviors" || before.behavior)) return ["Mevcut kayıt korundu."];
               const patch = kind === "behaviors" ? {behavior:row.data.behavior} : {...row.data};
               if (gloSameFields(before,patch)) return ["Değişiklik yok."];
-              const next = {...before,...patch,id:row.id};
+              const snapshot = reads.get(ref.path);
+              const next = {...before,...patch,id:row.id,...(snapshot.pack != null ? {_gloPacked:snapshot.pack} : {})};
               if (before) tx.update(ref,{...patch,updatedAt:serverTimestamp(),updatedBy:user});
               else tx.set(ref,{...patch,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdAtClient:patch.createdAtClient || Date.now(),updatedBy:user});
               if (status) effects[row.id] = gloGearEntry(next);
@@ -13041,7 +13397,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             });
             if (status) gloWriteEffects(tx,status,config,effects);
             if (looksNeeded) gloLookWrite(tx,reads.get(gloLookMapRef.path),looks);
-            if (outcomes.some(([,next]) => next)) gloBumpImportVersion(tx,source,outcomes.flatMap(([,next]) => next ? [next.id] : []));
+            const identityChanges = outcomes.some(([,next],index) => {
+              if (!next) return false;
+              const snap = reads.get(refs[index].path), old = snap.data();
+              if (source === "materials") return snap.pack == null || !!old && old.title !== next.title;
+              return !old || old.title !== next.title || old.itemCategory !== next.itemCategory;
+            });
+            if (identityChanges) gloBumpImportVersion(tx,source);
             return outcomes;
           });
           guard();
@@ -13229,7 +13591,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       } else if (kind === "materials") {
         const [accounts,recipes,trades] = await Promise.all([
           getDocs(query(collection(db,"gpBalances"),where(new FieldPath("gloMaterials",id),">=",0))),
-          getDocs(query(collection(db,"gloRecipes"),where(new FieldPath("items",id),">",0))),
+          gloPackedMaterialRecipes(id),
           getDocs(query(collection(db,"gpTrades"),where("status","in",["pending","negotiating"])))
         ]);
         plan.accounts = accounts.docs; plan.recipes = recipes.docs;
@@ -13278,20 +13640,20 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     async function gloBeginDeletion(plan,user,guard) {
       const ref = plan.primary.ref, proposed = gloNonce();
-      return runTransaction(db,async tx => {
+      return gloPackedTxn(db,async tx => {
         const refs = [ref,plan.kind === "equipment" ? statusDocRef : null];
         const reads = await gloMemoReads(tx,refs), current = reads.get(ref.path).data(), status = reads.get(statusDocRef.path);
         guard();
         gloRequire(current,"Kayıt artık bulunamıyor.");
         if (current.gloDeleting && current.gloDeleteToken) return current.gloDeleteToken;
         tx.update(ref,{...gloDeleteLockPatch(plan.kind,proposed),updatedAt:serverTimestamp(),updatedBy:user});
-        if (plan.kind !== "recipes") gloBumpImportVersion(tx,plan.kind,[plan.id]);
+        if (plan.kind !== "recipes" && (plan.kind !== "materials" || reads.get(ref.path).pack == null)) gloBumpImportVersion(tx,plan.kind,[plan.id]);
         gloPublishDeletion(tx,plan,proposed,"lock",status);
         return proposed;
       });
     }
     async function gloPurgeBatch(plan,token,refs,guard,mutate) {
-      return runTransaction(db,async tx => {
+      return gloPackedTxn(db,async tx => {
         const root = plan.primary.ref, reads = await gloMemoReads(tx,[root,...refs]);
         const record = reads.get(root.path).data();
         guard();
@@ -13360,12 +13722,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const signatures = await gloMemoReads(tx,refs);
           guard();
           rows.forEach((snap,index) => {
-            const recipe = reads.get(snap.ref.path).data();
+            const snapshot = reads.get(snap.ref.path), recipe = snapshot.data();
             if (!recipe || plan.kind === "materials" && !gloCount(recipe.items?.[plan.id])) return;
             const key = signatures.get(`gloRecipeKeys/${recipe.signatureKey}`);
             if (key?.data()?.productId === snap.id) tx.delete(key.ref);
             tx.delete(snap.ref);
-            if (plan.kind === "materials" && reads.get(products[index].path).exists()) tx.update(products[index],{craftable:false,updatedAt:serverTimestamp()});
+            if (plan.kind === "materials" && snapshot.pack == null && reads.get(products[index].path).exists()) tx.update(products[index],{craftable:false,updatedAt:serverTimestamp()});
           });
         });
       }
@@ -13379,7 +13741,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           guard();
           if (key.data()?.productId === plan.id) tx.delete(key.ref);
         }
-        if (product && reads.get(product.path).exists()) tx.update(product,{craftable:false,updatedAt:serverTimestamp()});
+        if (product && reads.get(plan.primary.ref.path).pack == null && reads.get(product.path).exists()) tx.update(product,{craftable:false,updatedAt:serverTimestamp()});
         const look = reads.get(gloLookMapRef.path);
         if (look?.exists() && Object.hasOwn(gloObject(look.data().entries),plan.id)) {
           const entries = {...look.data().entries}; delete entries[plan.id];
@@ -13528,9 +13890,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       for (const id of keys) {
         const count = gloCount(inventory[id]), out = gloCount(offer.materials[id]), incoming = gloCount(other.materials[id]);
         gloRequire(out <= count, `${gloName(id)} miktarı değişti; teklif miktarını güncelle.`);
-        changed[id] = gloInt(count - out + incoming,"Takas sonrası malzeme miktarı");
+        if (out !== incoming) changed[id] = gloInt(count - out + incoming,"Takas sonrası malzeme miktarı");
       }
-      return keys.size ? { gloMaterials:changed } : {};
+      return Object.keys(changed).length ? {gloMaterials:changed} : {};
     }
     function gloProductImage(url, glyph = "◇") {
       gpModalImg.classList.toggle("hidden",!url);
