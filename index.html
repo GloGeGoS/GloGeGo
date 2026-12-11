@@ -180,6 +180,8 @@ GloGeGo APEX integration / deployment notes:
     .gb-item-icon { width:37px; height:37px; display:grid; place-items:center; color:#a6ddd3; border:1px solid #638c88; background:#293f43; border-radius:7px; font-size:1.25rem; }
     #gbPanel[data-view="arena"] .gb-header { display:none; }
     #gbPanel[data-view="arena"] { grid-template-rows:auto minmax(0,1fr); }
+    #gbPanel[data-view="arena"] #gbStatus { grid-row:1; }
+    #gbPanel[data-view="arena"] .gb-scroll { grid-row:2; overflow:hidden; }
     #gbArena { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100%; min-height:0; position:relative; background:#101519; }
     .gb-arena-top { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:start; padding:10px 14px 8px; gap:12px; background:#121b20; }
     .gb-hud { display:grid; gap:4px; min-width:0; }
@@ -196,8 +198,34 @@ GloGeGo APEX integration / deployment notes:
     .gb-round strong { font-size:1.1rem; letter-spacing:.11em; color:#ffd1ad; }
     .gb-stage { position:relative; min-height:0; overflow:hidden; display:grid; background:#111a20; }
     #gbStage { width:100%; height:100%; max-height:100%; }
+    #gbCombatFx .gb-impact-flash { fill:#fff3d4; stroke:#ffaa61; stroke-width:3; }
+    #gbCombatFx .gb-impact-ring { fill:none; stroke:#ffd3a3; stroke-width:2.4; }
+    #gbCombatFx .gb-impact-sparks { fill:none; stroke:#ffc487; stroke-width:2.5; stroke-linecap:round; }
+    #gbCombatFx .gb-impact-energy .gb-impact-flash { fill:#f3ffff; stroke:#7befed; }
+    #gbCombatFx .gb-impact-energy .gb-impact-ring,#gbCombatFx .gb-impact-energy .gb-impact-sparks { stroke:#8bf9ef; }
+    #gbCombatFx .gb-beam-aura,#gbCombatFx .gb-beam-main,#gbCombatFx .gb-beam-core { fill:none; stroke-linecap:round; }
+    #gbCombatFx .gb-beam-aura { stroke:#68d4ec; stroke-width:32; opacity:.25; }
+    #gbCombatFx .gb-beam-main { stroke:#87f6ef; stroke-width:12; }
+    #gbCombatFx .gb-beam-core { stroke:#ecfffd; stroke-width:4; }
+    #gbCombatFx .gb-charge { fill:#5efae9; opacity:.41; }
+    #gbCombatFx .gb-charge-core { fill:#ebfffd; }
+    #gbCombatFx :is(.gb-wave-fade,.gb-wave-ring,.gb-wave-core,.gb-landing-ring) { fill:none; }
+    #gbCombatFx .gb-wave-fade { stroke:#41ece2; stroke-width:10; opacity:.25; }
+    #gbCombatFx .gb-wave-ring { stroke:#9efcf3; stroke-width:3; }
+    #gbCombatFx .gb-wave-core { stroke:#e4fffc; stroke-width:2; opacity:.7; }
+    #gbCombatFx .gb-landing-ring { stroke:#a7b6b4; stroke-width:2; }
+    #gbCombatFx .gb-landing-smoke { fill:#c1ccbd; opacity:.42; }
     .gb-arena-bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:7px 14px; background:#192327; border-top:1px solid #425055; }
     .gb-arena-bottom>div { display:flex; gap:5px; flex-wrap:wrap; }
+    .gb-arena-bottom .gb-arena-messages { display:grid; gap:1px; flex:1 1 185px; min-width:0; }
+    #gbArenaMessage { min-width:0; display:flex; align-items:center; gap:7px; font-size:.78rem; color:#d5e9e3; }
+    #gbArenaMessage i { width:7px; height:7px; border-radius:50%; background:#83dbbd; flex:none; box-shadow:0 0 8px #83dbbd88; }
+    #gbArenaMessage[data-phase="loading"] i,#gbArenaMessage[data-phase="ready"] i,#gbArenaMessage[data-phase="buffering"] i { animation:gbSignal 1.5s ease-in-out infinite alternate; }
+    #gbArenaMessage[data-phase="offline"] i { background:#f4ba8d; box-shadow:none; }
+    #gbArenaMessage[data-phase="special"] i { background:#8bf9ef; }
+    #gbArenaMessage span,#gbSceneLabel { overflow-wrap:anywhere; }
+    @keyframes gbSignal { from { opacity:.36; } to { opacity:1; } }
+    @media(prefers-reduced-motion:reduce) { #gbArenaMessage i { animation:none!important; } }
     #gbSceneLabel { color:#e4cdae; font-size:.81rem; }
     #gbRotateHint { display:none; font-size:.7rem; color:var(--gb-muted); }
     .gb-result { place-self:center; position:absolute; width:min(92%,570px); max-height:95%; overflow:auto; padding:13px; box-sizing:border-box; background:#19242aee; border:1px solid #9caa9e; border-top:3px solid var(--gb-accent); border-radius:8px; display:grid; gap:8px; }
@@ -3757,13 +3785,14 @@ GloGeGo APEX integration / deployment notes:
             <path d="M432 441h72m113 0h72m-180 20h102" stroke="#b0a285" stroke-width="3" opacity=".52"/>
             <ellipse id="gbShadowLeft" cx="298" cy="425" rx="113" ry="14" fill="#04070a" opacity=".65"/>
             <ellipse id="gbShadowRight" cx="822" cy="425" rx="113" ry="14" fill="#04070a" opacity=".65"/>
-            <g id="gbRigLeft"></g><g id="gbRigRight"></g><g id="gbFx"></g>
+            <g id="gbRigLeft"></g><g id="gbRigRight"></g><g id="gbCombatFx"></g><g id="gbFx"></g>
           </g>
         </svg>
         <div id="gbResult" class="gb-result" hidden></div>
       </div>
       <footer class="gb-arena-bottom">
-        <span id="gbSceneLabel"></span><span id="gbRotateHint">Daha geniş görünüm için cihazı yatay çevir.</span>
+        <div class="gb-arena-messages"><p id="gbArenaMessage" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Arena yükleniyor</span></p>
+          <span id="gbSceneLabel"></span><span id="gbRotateHint">Daha geniş görünüm için cihazı yatay çevir.</span></div>
         <div><button type="button" id="gbReplay">Sahneyi oynat</button><button type="button" id="gbArenaCommand" hidden>Komut yaz</button><button type="button" id="gbArenaExit" hidden>Garaja dön</button></div>
       </footer>
       <div id="gbArenaDirect" class="gb-arena-direct" hidden>
@@ -19338,6 +19367,68 @@ for (const [id,name,duration,contact,release] of [
 ]) {
   gbStarterAnimations[id] = gbAnimation(id,{name,duration,frames:[{time:0,pose:{}},{time:.35,pose:contact,ease:"out"},{time:1,pose:release,ease:"in"}]});
 }
+const gbSetMotion = (id,name,duration,required,frames) => {
+  gbStarterAnimations[id] = gbAnimation(id,{name,duration,required,frames:frames.map(([time,pose,ease="smooth"])=>({time,pose,ease}))});
+};
+for (const [id,name,duration,angle,stride,bounce,back] of [
+  ["walk","Yürüme",900,4,25,7,1],["run","Koşma",665,13,38,12,1],["sprint","Hızlı koşma",570,22,48,16,1],
+  ["dash","Atılım",610,26,46,12,1],["retreat","Geri çekilme",740,-12,31,7,-1],["limp","Hasarlı yürüyüş",1050,6,18,4,1]
+]) {
+  const stridePose = (side,lift) => ({body:angle,neck:-angle*.40,armF:-side*stride*.72,armB:side*stride*.64,
+    elbowF:-18-side*11,elbowB:-20+side*9,legF:side*stride*back,legB:-side*stride*back,
+    kneeF:side<0 ? stride*.85 : 7,kneeB:side>0 ? stride*.85 : 6,footF:-side*stride*.26,footB:side*stride*.28,lift});
+  gbSetMotion(id,name,duration,[],[[0,{}],[.12,{...stridePose(-.25,0),body:angle*.6,kneeF:23,kneeB:29}],
+    [.30,stridePose(1,bounce)],[.48,{...stridePose(0,1),kneeF:10,kneeB:18}],[.72,stridePose(-1,bounce*.84)],
+    [.86,{...stridePose(.2,0),body:angle*.48,kneeF:20,kneeB:15}],[1,{}]]);
+}
+gbSetMotion("punch","Yumruk",645,["rightArm"],[
+  [0,{}],[.16,{body:-12,neck:6,armF:21,elbowF:-74,armB:-18,kneeB:24,legF:-17}],
+  [.36,{body:-19,armF:41,elbowF:-97,handF:16,kneeB:34,legF:-21,footF:15,advance:-16}],
+  [.53,{body:16,neck:-7,armF:-89,elbowF:-8,handF:-4,armB:21,legF:-8,kneeB:10,advance:36},"in"],
+  [.62,{body:20,neck:-9,armF:-95,elbowF:-9,handF:7,armB:27,kneeF:14,advance:30},"out"],
+  [.80,{body:-8,armF:-28,elbowF:-44,armB:-31,kneeF:19,handF:-9,advance:7}],[1,{}]]);
+gbSetMotion("powerPunch","Güçlü yumruk",1030,["rightArm"],[
+  [0,{}],[.14,{body:-9,armF:13,elbowF:-64,kneeB:20}],[.33,{root:-5,body:-25,neck:18,armF:62,elbowF:-91,armB:-39,kneeF:23,kneeB:35,advance:-22}],
+  [.43,{body:-8,armF:19,elbowF:-77,kneeB:29,legF:-27}],
+  [.52,{root:5,body:27,neck:-13,armF:-105,elbowF:-2,handF:-4,armB:30,kneeF:25,advance:65},"in"],
+  [.64,{root:6,body:31,neck:-20,armF:-111,elbowF:-9,kneeF:25,legB:14,advance:48},"out"],
+  [.81,{body:9,armF:-46,elbowF:-40,armB:-14,kneeF:20,advance:18}],[1,{}]]);
+gbSetMotion("kick","Tekme",800,["rightLeg"],[
+  [0,{}],[.24,{body:-9,armF:-29,armB:21,legF:-21,kneeF:86,legB:4,kneeB:20,footF:12}],
+  [.42,{body:-19,neck:9,armF:18,armB:-41,legF:-61,kneeF:98,kneeB:11,advance:-8}],
+  [.56,{body:-16,neck:9,armF:35,armB:-49,legF:-96,kneeF:3,legB:6,kneeB:17,footF:11,lift:7,advance:28},"in"],
+  [.65,{body:-20,armF:40,armB:-53,legF:-103,kneeF:16,footF:18,lift:7,advance:24},"out"],
+  [.82,{body:5,armF:-23,armB:-12,legF:-48,kneeF:65,kneeB:20,lift:5}],[1,{}]]);
+gbSetMotion("spinKick","Dönerek tekme",1080,["rightLeg"],[
+  [0,{}],[.19,{root:-19,body:12,armF:-45,armB:19,legF:14,kneeF:51,kneeB:21}],
+  [.44,{root:-140,body:6,armF:-24,armB:37,legF:-29,kneeF:89,lift:62}],
+  [.62,{root:-346,body:-17,neck:5,armF:34,armB:-26,legF:-93,kneeF:3,legB:24,lift:39,advance:44},"in"],
+  [.74,{root:-361,body:-13,legF:-68,kneeF:38,lift:27,armB:-25,advance:30},"out"],
+  [.87,{root:-360,body:15,kneeF:29,kneeB:24,armF:-22,lift:0}],[1,{root:-360}]]);
+gbSetMotion("airKick","Uçarak tekme",1150,["rightLeg"],[
+  [0,{}],[.19,{body:16,kneeF:59,kneeB:49,legF:10,armF:23,armB:-24,lift:-9}],
+  [.37,{body:11,armF:-48,armB:21,legF:-35,kneeF:67,legB:-31,kneeB:62,lift:78,advance:25},"out"],
+  [.61,{body:-13,armF:14,armB:-55,legF:-103,kneeF:7,legB:-18,kneeB:58,footF:9,lift:96,advance:58},"in"],
+  [.75,{body:6,legF:-45,kneeF:70,kneeB:40,lift:46,advance:36}],[.86,{body:23,legF:-15,kneeF:37,kneeB:32,armF:-23,lift:-7,advance:19},"in"],
+  [.94,{body:8,kneeF:14,kneeB:10,lift:1}],[1,{}]]);
+gbSetMotion("dashStrike","Atılım darbesi",920,["rightArm"],[
+  [0,{}],[.13,{body:-9,armF:26,elbowF:-94,kneeF:43,kneeB:45,lift:-7,advance:-14}],
+  [.40,{body:31,armB:-20,armF:34,elbowF:-79,legF:-41,kneeB:49,legB:38,lift:9,advance:36},"in"],
+  [.62,{body:26,armF:-103,elbowF:-1,armB:34,legF:-15,legB:14,kneeF:24,lift:3,advance:61},"in"],
+  [.72,{body:20,armF:-95,elbowF:-9,kneeF:34,footF:-14,advance:36},"out"],
+  [.87,{body:-8,armF:-33,elbowF:-38,armB:-21,legF:-21,kneeB:22}],[1,{}]]);
+gbSetMotion("beam","Yoğunlaştırılmış ışın",1390,["rightArm"],[
+  [0,{}],[.18,{body:-10,armF:-19,elbowF:-116,handF:16,armB:-31,kneeB:24}],
+  [.35,{body:-15,neck:8,armF:-31,elbowF:-95,armB:-44,kneeF:17,legB:17}],
+  [.51,{body:10,armF:-87,elbowF:-5,handF:-4,armB:-45,neck:-8,kneeB:26,advance:8},"in"],
+  [.62,{body:-9,armF:-83,elbowF:-4,handF:7,kneeB:30,advance:-6},"out"],
+  [.76,{body:1,armF:-77,elbowF:-16,armB:-22,kneeF:12}],[1,{}]]);
+gbSetMotion("shockwave","Şok dalgası",1340,["rightLeg"],[
+  [0,{}],[.22,{body:-19,neck:10,armF:-53,armB:-42,legF:-29,kneeF:81,lift:28}],
+  [.40,{body:-12,armF:-67,armB:44,legF:-25,kneeF:64,legB:14,lift:47}],
+  [.50,{body:24,armF:19,armB:19,legF:-1,kneeF:34,kneeB:29,footF:8,lift:-9,advance:7},"in"],
+  [.63,{body:19,kneeF:25,kneeB:21,armF:-14,armB:11,lift:-4},"out"],
+  [.86,{body:-5,armF:-20,armB:-10,kneeF:10}],[1,{}]]);
 function gbRobot(id,data,parts = gbStarterParts,{draft = false} = {}) {
   const selected = {};
   for (const slot of Object.keys(gbSlots)) {
@@ -19417,6 +19508,213 @@ function gbTimeline(sequence,animations) {
 }
 
 
+const gbArenaGap = 540;
+const gbPhaseNames = {intro:"Açılış",approach:"Yaklaşma",combat:"Karşılaşma",special:"Özel hareket",closing:"Kapanış"};
+const gbOpposingSide = {left:"right",right:"left"};
+const gbCombatSides = ["left","right"];
+const gbAttackKinds = {
+  punch:[.53,124,.65,58], powerPunch:[.52,144,1.23,64], oneArm:[.58,119,.63,55],
+  kick:[.56,151,.86,72], spinKick:[.62,166,1.18,79], airKick:[.61,177,1.14,90],
+  dashStrike:[.62,151,1.42,70], push:[.57,119,.84,61], lift:[.55,105,.83,68], slam:[.62,122,1.44,95],
+  beam:[.51,620,1.14,72], shockwave:[.50,330,1.35,126]
+};
+const gbAttackDisplacement = {walk:91,run:136,sprint:155,dash:169,retreat:-89,dodge:-62,limp:48,
+  punch:54,powerPunch:71,kick:56,spinKick:73,airKick:123,dashStrike:173,push:57,lift:51,slam:28};
+const gbGaits = new Set(["walk","run","sprint","dash","retreat","limp"]);
+const gbLandings = {airKick:.82,flip:.82,backflip:.83,airTurn:.83,slam:.62,fall:.65,collapse:.65,slammed:.92};
+const gbClipGroup = id => gbGaits.has(id);
+const gbMotionDistance = id => gbAttackDisplacement[id] ?? 0;
+const gbUnit = value => Math.max(0,Math.min(1,value));
+const gbEase = x => { const t = gbUnit(x); return t*t*(3-2*t); };
+const gbMixNumber = (a,b,p) => a+(b-a)*p;
+
+function gbContactCue(input,animation) {
+  if (input === null) return null;
+  const key = input?.type ?? animation;
+  const values = Object.hasOwn(gbAttackKinds,key) ? gbAttackKinds[key] : null;
+  if (!input && !values) return null;
+  gbAssert(values,"Temas profili geçersiz.");
+  const [at,reach,power,height] = values;
+  return {type:key,at:gbNum(input?.at ?? at,.05,.93,"Temas zamanı"),reach:gbNum(input?.reach ?? reach,60,690,"Temas menzili"),
+    power:gbNum(input?.power ?? power,.12,1.65,"Darbe gücü"),height:gbNum(input?.height ?? height,24,160,"Dikey temas aralığı")};
+}
+
+function gbCombatBody(bot) {
+  const scale = bot.scale || 1, shape = bot.parts?.torso;
+  const torso = shape?.mass || 1, limbs = (bot.parts?.leftLeg?.mass || 1)+(bot.parts?.rightLeg?.mass || 1);
+  return {mass:Math.max(.45,scale*scale*(torso*.72+limbs*.14)),width:(bot.proportions?.width || 1)*(58+(shape?.shape === "heavy" ? 7 : shape?.shape === "blade" ? -4 : shape?.shape === "custom" ? 6 : 0)),
+    scale};
+}
+
+function gbAvoidOverlap(positions,bodies,scales={}) {
+  let left = Math.max(-155,Math.min(240,positions.left ?? 0)), right = Math.max(-155,Math.min(240,positions.right ?? 0));
+  const radius = side => bodies[side].width*(scales[side] ?? bodies[side].scale);
+  const spacing = Math.min(330,radius("left")+radius("right")+7);
+  const overlap = left+right+spacing-gbArenaGap;
+  if (overlap > 0) {
+    const balance = bodies.right.mass/(bodies.left.mass+bodies.right.mass);
+    left -= overlap*balance;
+    right -= overlap*(1-balance);
+  }
+  return {left,right,spacing};
+}
+
+function gbTravel(track,progress) {
+  const p = gbUnit(progress), clip = track.animation;
+  let t = gbEase(p);
+  if (gbGaits.has(clip)) {
+    const rhythm = clip === "walk" ? 4 : 2;
+    t = t+Math.sin(p*Math.PI*rhythm)*Math.sin(p*Math.PI)*.028;
+  } else if (track.contact && !["beam","shockwave"].includes(track.contact.type)) {
+    const strike = track.contact.at, windup = Math.min(.14,strike*.36);
+    if (p < windup) t = -Math.sin(p/windup*Math.PI)*.055;
+    else if (p < strike) t = .93*gbEase((p-windup)/(strike-windup));
+    else t = .93+.07*gbEase((p-strike)/(1-strike));
+  }
+  return gbMixNumber(track.fromX ?? 0,track.toX ?? track.fromX ?? 0,t);
+}
+
+function gbScriptState(tracks,bodies,baseline,at,beats=[]) {
+  const positions = {}, scales = {}, lift = {};
+  const displacement = gbImpactDisplacement(beats,at);
+  for (const side of gbCombatSides) {
+    const track = tracks[side].findLast(row=>row.at <= at);
+    if (!track) { positions[side] = (baseline?.[side]?.x || 0)+displacement[side]; lift[side] = 0; continue; }
+    const p = gbUnit((at-track.at)/track.duration);
+    const pose = track.clip?.frames ? gbSample(track.clip,p).pose : {};
+    positions[side] = gbTravel(track,p)+(pose.advance || 0)*.38+displacement[side];
+    scales[side] = track.toScale == null ? bodies[side].scale : gbMixNumber(track.fromScale,track.toScale,p);
+    lift[side] = pose.lift || 0;
+  }
+  return {...gbAvoidOverlap(positions,bodies,scales),lift,scales};
+}
+
+function gbChoreograph(sequence,robots,phase) {
+  const bodies = Object.fromEntries(gbCombatSides.map(side=>[side,gbCombatBody(robots[side])]));
+  const baseline = sequence.baseline || Object.fromEntries(gbCombatSides.map(side=>[side,{x:robots[side].x || 0,pose:robots[side].pose || {},scale:bodies[side].scale}]));
+  const tracks = sequence.tracks.map(track=>{
+    const clip = track.clip || sequence.clips[track.animation], animation = clip.id;
+    return {...track,clip,animation,contact:track.contact === undefined ? gbContactCue(undefined,animation) : track.contact};
+  });
+  const bySide = Object.fromEntries(gbCombatSides.map(side=>[side,tracks.filter(track=>track.side === side).sort((a,b)=>a.at-b.at)]));
+  const beats = [];
+  let duration = sequence.duration;
+  const attacks = tracks.filter(track=>track.contact).sort((a,b)=>(a.at+a.duration*a.contact.at)-(b.at+b.duration*b.contact.at));
+  for (const track of attacks) {
+    const cue = track.contact;
+    if (!cue) continue;
+    const attacker = track.side, victim = gbOpposingSide[attacker], projectile = cue.type === "beam" || cue.type === "shockwave";
+    const nominal = Math.round(track.at+track.duration*cue.at);
+    const span = Math.min(72,Math.round(track.duration*.085));
+    let sample = gbScriptState(bySide,bodies,baseline,nominal,beats), at = nominal, hit = false;
+    for (let delta=-span;delta<=span;delta+=Math.max(1,Math.round(span/3))) {
+      const candidate = gbScriptState(bySide,bodies,baseline,nominal+delta,beats);
+      const gap = gbArenaGap-candidate.left-candidate.right;
+      const attackScale = candidate.scales[attacker] || bodies[attacker].scale;
+      const victimScale = candidate.scales[victim] || bodies[victim].scale;
+      const vertical = Math.abs(candidate.lift[attacker]-candidate.lift[victim]);
+      if (gap > cue.reach*(projectile ? 1 : attackScale)+bodies[victim].width*victimScale*.73 || vertical > cue.height+22*(attackScale+victimScale-2)) continue;
+      hit = true;
+      at = nominal+delta;
+      sample = candidate;
+      break;
+    }
+    const inertia = bodies[attacker].mass/bodies[victim].mass;
+    const force = Math.min(1.55,cue.power*(.76+.24*Math.sqrt(bodies[attacker].mass)));
+    const impact = Math.round(Math.min(112,24*force*Math.sqrt(inertia)+11*force));
+    const recoil = Math.round(Math.min(32,10*force/Math.sqrt(inertia)));
+    const stop = Math.round(Math.min(100,24+45*force));
+    const floor = cue.type === "shockwave" || cue.type === "slam";
+    beats.push({at,attacker,victim,type:cue.type,hit,force,impact,recoil,stop,floor,
+      left:Math.round(sample.left),right:Math.round(sample.right),lift:Math.round(sample.lift[attacker] || 0),targetLift:Math.round(sample.lift[victim] || 0),
+      ...(projectile ? {windup:Math.min(260,Math.round(track.duration*.31))} : {})});
+    if (hit || projectile) duration = Math.max(duration,at+(hit ? 480 : 300));
+  }
+  const strongest = [...beats].filter(beat=>beat.hit).sort((a,b)=>b.force-a.force)[0];
+  const category = phase || (beats.some(beat=>["beam","shockwave","slam"].includes(beat.type)) ? "special" : beats.length ? "combat" : tracks.some(track=>gbGaits.has(track.animation)) ? "approach" : "intro");
+  return {...sequence,baseline,duration,combat:{version:2,bodies,phase:category,beats:beats.sort((a,b)=>a.at-b.at),...(strongest ? {strength:strongest.force} : {})}};
+}
+
+function gbImpactDisplacement(beats,elapsed) {
+  const positions = {left:0,right:0};
+  for (const beat of beats) {
+    const dt = elapsed-beat.at-beat.stop*.67;
+    if (!beat.hit || dt <= 0) continue;
+    const progress = gbUnit(dt/400), slide = gbEase(dt/112), braking = gbEase((dt-112)/285);
+    const drift = slide*(1-.53*braking);
+    positions[beat.victim] -= (beat.impact || 0)*drift;
+    positions[beat.attacker] -= (beat.recoil || 0)*slide*(1-.76*progress);
+  }
+  return positions;
+}
+
+function gbSceneEndPositions(positions,scene,scales={}) {
+  const combat = scene.combat;
+  if (!combat?.bodies) return positions;
+  const drift = gbImpactDisplacement(combat.beats,scene.duration);
+  return gbAvoidOverlap({left:(positions.left || 0)+drift.left,right:(positions.right || 0)+drift.right},combat.bodies,scales);
+}
+
+function gbHitClock(combat,elapsed) {
+  if (!combat?.beats?.length) return elapsed;
+  const contact = combat.beats.findLast(beat=>beat.hit && elapsed >= beat.at && elapsed < beat.at+beat.stop+115);
+  if (!contact) return elapsed;
+  const delta = elapsed-contact.at;
+  if (delta <= contact.stop) return contact.at;
+  return elapsed-contact.stop*(1-gbEase((delta-contact.stop)/115));
+}
+
+function gbReaction(combat,elapsed) {
+  const pose = {left:{},right:{}}, displacement = gbImpactDisplacement(combat?.beats || [],elapsed), visible = [];
+  let shake = 0;
+  for (const beat of combat?.beats || []) {
+    const age = elapsed-beat.at;
+    if (age >= -(beat.windup || 0) && age < (beat.hit ? 520 : 290)) visible.push({beat,age});
+    if (!beat.hit || age < beat.stop*.67 || age > 480) continue;
+    const delta = age-beat.stop*.67;
+    const progress = delta/(480-beat.stop*.67), swing = Math.sin(Math.PI*gbUnit(progress*1.18))*Math.pow(1-progress,1.45);
+    const compression = Math.sin(Math.PI*gbUnit(delta/145))*Math.pow(1-progress,2);
+    const settle = Math.sin(progress*Math.PI*4)*Math.pow(1-progress,2);
+    const target = pose[beat.victim], attack = pose[beat.attacker];
+    const strain = Math.min(1.65,beat.impact/49);
+    target.root = (target.root || 0) - 7*strain*swing;
+    target.body = (target.body || 0) - strain*(23*swing+4*settle);
+    target.neck = (target.neck || 0)+strain*(19*compression-9*settle);
+    target.armF = (target.armF || 0)+28*strain*swing;
+    target.armB = (target.armB || 0)-32*strain*swing;
+    target.elbowF = (target.elbowF || 0)-13*strain*settle;
+    target.kneeF = (target.kneeF || 0)+22*strain*swing;
+    target.legB = (target.legB || 0)-13*strain*swing;
+    target.lift = (target.lift || 0)+(beat.floor ? 28 : 9)*strain*swing;
+    attack.body = (attack.body || 0)-10*beat.force*compression;
+    attack.handF = (attack.handF || 0)+13*beat.force*compression;
+    if (beat.force >= 1 && age <= 165) shake += Math.sin(age/165*Math.PI*2)*Math.pow(1-age/165,2)*Math.min(4,(beat.force-.78)*5);
+  }
+  return {pose,displacement,shake:Math.max(-4,Math.min(4,shake)),visible};
+}
+
+function gbFootfallBeats(program) {
+  return program.tracks.flatMap(track=>{
+    const id = track.animation || track.clip.id, landing = gbLandings[id];
+    if (landing != null) return [{track,at:track.at+track.duration*landing,force:id === "slam" || id === "slammed" ? 1.1 : .66}];
+    if (!gbGaits.has(id) || Math.abs(track.toX-track.fromX) < 20) return [];
+    return [.30,.76].map(p=>({track,at:track.at+track.duration*p,force:id === "walk" ? .29 : .55}));
+  });
+}
+
+function gbAmbientPose(elapsed,side,body,moving=true) {
+  const weight = Math.sqrt(body.mass), phase = elapsed/(1540+weight*280)+side*.46;
+  const wave = Math.sin(phase*2*Math.PI), settle = Math.sin(phase*2*Math.PI+.8);
+  const p = moving ? gbUnit((elapsed-180-side*290)/1450) : 1;
+  const gait = moving && p > 0 && p < 1 ? Math.sin(p*Math.PI)*Math.sin(p*Math.PI*4) : 0;
+  const readiness = gbEase((elapsed-1100)/800);
+  return {x:moving ? 24*gbEase(p)*(1-gbEase((elapsed-2050)/760)) : 0,pose:{body:2+3*wave/(.65+weight)+6*gait,neck:-5-3*settle+2*readiness,
+    armF:-16-11*readiness-19*gait+3*wave,armB:10-8*readiness+16*gait,elbowF:-16-15*readiness-5*wave,elbowB:-11+4*wave,
+    handF:-3+7*settle,legF:-4+29*gait,legB:5-27*gait,kneeF:7+22*Math.max(0,-gait),kneeB:5+20*Math.max(0,gait),
+    footF:-6*gait,footB:6*gait,lift:Math.max(0,Math.abs(gait)*9+wave*1.8)}};
+}
+
+
 function gbLongClip(id,input) {
   const frames = input.frames;
   gbAssert(Array.isArray(frames) && frames.length >= 2 && frames.length <= 2800,"Animasyon 2–2800 keyframe içermeli.");
@@ -19474,7 +19772,7 @@ function gbProgram(steps,clips,initial,prepareMotion) {
     const previous = tracks.findLast(track=>track.side === side);
     gbAssert(!previous || at >= previous.at+previous.duration,"Aynı robotun hareketleri çakışıyor.");
     const toX = gbNum(motion.x,-125,210,"Hedef konum");
-    tracks.push({side,animation,at,duration:length,fromX:state[side].x || 0,toX,fromPose:state[side].pose || {},effect:step.effect ? gbEffects(step.effect) : null,
+    tracks.push({side,animation,at,duration:length,fromX:state[side].x || 0,toX,fromPose:state[side].pose || {},effect:step.effect ? gbEffects(step.effect) : null,contact:gbContactCue(step.contact,animation),
       fromBattery:state[side].health.battery,toBattery:motion.health?.battery ?? state[side].health.battery,
       ...(motion.scale !== state[side].scale ? {fromScale:state[side].scale,toScale:motion.scale} : {})});
     palette[animation] ||= gbClipRef(clip);
@@ -20065,8 +20363,12 @@ function gbProgram(steps,clips,initial,prepareMotion) {
           if (missing.length) {
             const matchId = gbMatchId;
             void gbPrepareGeometry(robot).then(()=>{
-              if (matchId === gbMatchId && gbMatch) { gbStageRigs(); if (!gbV2Playback) gbFrame(); }
-            }).catch(error=>gbStatus(gbPermission(error),true));
+              if (matchId === gbMatchId && gbMatch) {
+                gbStageRigs();
+                const current = gbArenaLastFrame;
+                if (current) gbFrame(current.poses,current.camera,0,current.positions,current.scales);
+              }
+            }).catch(gbHandleArenaError);
           }
         }
         gbHud(position,robot);
@@ -20074,7 +20376,11 @@ function gbProgram(steps,clips,initial,prepareMotion) {
     }
     function gbFrame(poses = {},camera = {zoom:1,shake:0},elapsed = 0,positions = {},scales = {},batteries = {}) {
       if (!gbMatch) return;
+      gbArenaLastFrame = {poses,camera,positions,scales};
       const visible = gbPerspective();
+      const bodies = Object.fromEntries(gbCombatSides.map(side=>[side,gbCombatBody(gbMatch.robots[side])]));
+      const desired = Object.fromEntries(gbCombatSides.map(side=>[side,(positions[side] ?? gbMatch.robots[side].x ?? 0)+((poses[side] || gbMatch.robots[side].pose)?.advance || 0)*.38]));
+      const centers = gbAvoidOverlap(desired,bodies,scales);
       const largest = Math.max(...Object.entries(gbMatch.robots).map(([side,bot])=>(scales[side] ?? bot.scale)*Math.max(bot.proportions?.height || 1,bot.proportions?.width || 1)));
       const tallestJump = Math.max(0,...Object.values(poses).map(pose => pose.lift || 0));
       const fit = Math.min(1,1.22/Math.max(1,largest));
@@ -20085,7 +20391,7 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         const robot = gbMatch.robots[side], scale = scales[side] ?? robot.scale;
         const horizontal = scale*(robot.proportions?.width || 1), vertical = scale*(robot.proportions?.height || 1);
         const direction = position === "left" ? 1 : -1, base = position === "left" ? 290 : 830;
-        const positionX = base+direction*(positions[side] ?? (robot.x || 0));
+        const positionX = base+direction*centers[side];
         const left = positionX+(direction > 0 ? bounds.x : -bounds.x-bounds.width)*horizontal;
         const right = left+bounds.width*horizontal;
         const top = 192+230*(1-vertical)+bounds.y*vertical-(poses[side]?.lift || 0);
@@ -20094,14 +20400,14 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       });
       const safeZoom = Math.min(1.14,416/(18+331*largest+tallestJump),...boundsZoom);
       const zoom = Math.min(safeZoom,fit*camera.zoom);
-      const shake = camera.shake * Math.sin(elapsed * .075);
+      const shake = gbMotionPreferences() ? 0 : Math.max(-4,Math.min(4,camera.shake || 0));
       gbEl("gbCamera").setAttribute("transform",`translate(${560+shake} ${440+shake/2}) scale(${zoom}) translate(-560 -440)`);
       for (const [position,side] of Object.entries(visible)) {
         const bot = gbMatch.robots[side], left = position === "left", dir = left ? 1 : -1, base = left ? 290 : 830;
         const node = gbEl(left ? "gbRigLeft" : "gbRigRight"), pose = poses[side] || bot.pose || {};
-        const x = base+dir*(positions[side] ?? (bot.x || 0));
+        const x = base+dir*centers[side];
         node.setAttribute("transform",`translate(${x} 192) scale(${dir} 1)`);
-        const dPose = {...pose,advance:(pose.advance || 0)*.38};
+        const dPose = {...pose,advance:0};
         const scale = scales[side] ?? bot.scale;
         gbPoseRig(node,dPose,bot.health,scale,bot.proportions);
         if (batteries[side] != null) {
@@ -20113,39 +20419,45 @@ function gbProgram(steps,clips,initial,prepareMotion) {
           }
         }
         const shadow = gbEl(left ? "gbShadowLeft" : "gbShadowRight");
-        shadow.setAttribute("cx",x+dir*(dPose.advance || 0));
-        shadow.setAttribute("rx",88*scale * (1-Math.min(.3,(pose.lift || 0)/400)));
+        const air = Math.max(0,pose.lift || 0);
+        shadow.setAttribute("cx",x);
+        shadow.setAttribute("rx",88*scale*(1-Math.min(.28,air/400)));
+        shadow.setAttribute("opacity",`${.65-Math.min(.3,air/380)}`);
       }
     }
     function gbArenaEffect(effect,animate) {
       if (!effect) return;
       const position = gbPerspective().left === effect.side ? "left" : "right";
       const robot = gbMatch.robots[effect.side], dir = position === "left" ? 1 : -1;
-      const x = (dir === 1 ? 290 : 830)+dir*(robot.x || 0), anchor = gbAnchors[effect.part] || {x:0,y:10};
+      const x = (dir === 1 ? 290 : 830)+dir*(gbArenaLastFrame?.positions?.[effect.side] ?? robot.x ?? 0), anchor = gbAnchors[effect.part] || {x:0,y:10};
       const svg = gbEl("gbFx");
+      const rig = gbEl(dir === 1 ? "gbRigLeft" : "gbRigRight");
+      const selector = effect.segment ? `[data-segment="${CSS.escape(effect.segment)}"]` : effect.part ? `[data-part="${CSS.escape(effect.part)}"]` : "[data-rig-root]";
+      const joint = rig.querySelector(selector), sourceMatrix = joint?.getCTM(), cameraMatrix = svg.getCTM();
+      const origin = sourceMatrix && cameraMatrix ? cameraMatrix.inverse().multiply(sourceMatrix) : null;
+      const impactX = Number.isFinite(origin?.e) ? origin.e : x+dir*anchor.x, impactY = Number.isFinite(origin?.f) ? origin.f : 192+anchor.y;
       if (effect.type === "detach") {
         const key = `${effect.side}:${effect.segment || effect.part}`;
         if (gbDebris.has(key)) return;
         const free = document.createElementNS("http://www.w3.org/2000/svg","g");
-        const rig = gbEl(dir === 1 ? "gbRigLeft" : "gbRigRight");
-        const selector = effect.segment ? `[data-segment="${CSS.escape(effect.segment)}"]` : `[data-part="${CSS.escape(effect.part)}"]`;
-        const model = rig.querySelector(selector)?.cloneNode(true);
+        const model = joint?.cloneNode(true);
         if (!model) return;
         model.style.display = "";
+        model.removeAttribute("transform");
         free.append(model);
-        const target = x+dir*(78+gbDebris.size*12);
+        const target = Math.max(65,Math.min(1055,impactX-dir*(57+gbDebris.size*7)));
         free.setAttribute("transform",`translate(${target} 413) rotate(${dir*73}) scale(.52)`);
         svg.append(free);
         gbDebris.set(key,free);
         if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) free.animate([
-          {transform:`translate(${x+dir*anchor.x}px,${192+anchor.y}px) rotate(0deg) scale(.8)`},
-          {transform:`translate(${target+dir*22}px,338px) rotate(${dir*142}deg) scale(.62)`,offset:.58},
+          {transform:`translate(${impactX}px,${impactY}px) rotate(0deg) scale(.8)`},
+          {transform:`translate(${target+dir*16}px,${Math.min(386,(impactY+413)/2+24)}px) rotate(${dir*142}deg) scale(.62)`,offset:.58},
           {transform:`translate(${target}px,413px) rotate(${dir*73}deg) scale(.52)`}
-        ],{duration:720,easing:"cubic-bezier(.14,.71,.3,1)"});
+        ],{duration:700,easing:"cubic-bezier(.26,.10,.72,.95)"});
       }
-      if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!animate || effect.type === "repair" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const burst = document.createElementNS("http://www.w3.org/2000/svg","g");
-      burst.setAttribute("transform",`translate(${x+dir*anchor.x} ${192+anchor.y+10})`);
+      burst.setAttribute("transform",`translate(${impactX} ${impactY+10})`);
       const color = effect.type === "electric" || effect.type === "failure" ? "#7ee9ff" : "#ffbf72";
       burst.innerHTML = Array.from({length:12},(_,i) => `<path d="M0 0 ${20+i*2} 0" transform="rotate(${i*31})" stroke="${color}" stroke-width="${i%3+1}" stroke-linecap="round"/>`).join("")+
         '<circle r="13" fill="#faf0cf99"/><circle class="gb-smoke" cy="-24" r="38" fill="#bebcb94a"/>';
@@ -20165,55 +20477,56 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       const title = result.winner ? playerSide === result.winner ? "Kazandın" : playerSide ? "Kaybettin" : `${gbMatch.robots[result.winner].name} kazandı` : "Beraberlik";
       const report = playerSide ? result.reports?.[playerSide] : null;
       const lines = report ? gbRepairRows(report) : "";
-      gbEl("gbResult").innerHTML = `<h2>${gbEsc(title)}</h2><p>${gbEsc(result.reason)}</p>${report ? `
+      const reason = isAdmin ? result.reason : gbPublicSceneLabel(result.reason) || "Karşılaşma sona erdi.";
+      gbEl("gbResult").innerHTML = `<h2>${gbEsc(title)}</h2><p>${gbEsc(reason)}</p>${report ? `
         <p class="gb-muted">${gbEsc(gbMatch.robots[playerSide].name)} · Batarya %${Math.round(report.health.battery)}</p>
         ${lines || '<p class="gb-muted">Hasar kaydı yok.</p>'}
         <p>Onarım · ${formatGp(report.fee)}</p>${report.fee ? '<button type="button" class="gb-primary" data-gb-arena-repair>Onar</button>' : ""}
       ` : ""}<button type="button" data-gb-result-hide>Arenayı incele</button>`;
       gbEl("gbResult").hidden = false;
+      gbArenaMessage("closing","Karşılaşma tamamlandı");
     }
     function gbPlayScene(scene,force = false) {
       if (!scene || !gbMatch) return;
       cancelAnimationFrame(gbAnimationFrame);
+      cancelAnimationFrame(gbIdleArena);
       clearTimeout(gbResultTimer);
       gbEl("gbResult").hidden = true;
-      gbEl("gbSceneLabel").textContent = scene.summary || "";
+      gbEl("gbSceneLabel").textContent = gbPublicSceneLabel(scene.summary);
+      gbRecordMotionImpact(scene,force);
       gbArenaEffect(scene.effect,true);
-      const timeline = scene.timeline;
-      if (!timeline?.duration || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const program = gbV2Program(scene);
+      if (!program?.duration) {
+        gbEl("gbArena").dataset.playing = "";
         gbFrame();
         if (gbMatch.status === "finished") gbShowResult();
+        else {gbArenaMessage("ready","Gösteri sahnesi hazırlanıyor");gbArenaStandby();}
         return;
       }
-      const matchId = gbMatchId, start = performance.now();
+      gbSetArenaPhase(program);
+      gbEl("gbArena").dataset.playing = "true";
+      const matchId = gbMatchId, start = performance.now(), opening = gbArenaLastFrame;
+      const offset = force ? 0 : Math.max(0,Math.min(program.duration,Date.now()-scene.at));
+      let previous = opening;
       const run = now => {
         if (gbMatchId !== matchId || !gbEl("gbPanel").open) return;
-        const elapsed = now-start, poses = {}, positions = {}, cameras = [];
-        for (const track of timeline.tracks) {
-          if (elapsed < track.at) {
-            if (positions[track.side] == null && track.fromX != null) positions[track.side] = track.fromX;
-            continue;
-          }
-          const step = Math.min((elapsed-track.at)/track.duration,1);
-          const {pose,camera} = gbSample(track.clip,step);
-          poses[track.side] = pose;
-          if (track.fromX != null) positions[track.side] = track.fromX+(track.toX-track.fromX)*step;
-          cameras.push(camera);
-        }
-        const camera = {zoom:cameras.at(-1)?.zoom ?? 1,shake:Math.max(0,...cameras.map(state => state.shake))};
-        gbFrame(poses,camera,elapsed,positions);
-        if (elapsed < timeline.duration) gbAnimationFrame = requestAnimationFrame(run);
+        const elapsed = now-start+offset;
+        previous = gbAnimatedArenaFrame(program,elapsed,opening,previous);
+        gbFrame(previous.poses,previous.camera,elapsed,previous.positions,previous.scales,previous.frameHealth);
+        if (elapsed < program.duration) gbAnimationFrame = requestAnimationFrame(run);
         else {
-          gbFrame();
+          gbEl("gbArena").dataset.playing = "";
+          gbClearMotionEffects();
           if (gbMatch.status === "finished") gbResultTimer = setTimeout(gbShowResult,force ? 380 : 180);
+          else {gbArenaMessage("ready","Gösteri sahnesi hazırlanıyor");gbArenaStandby();}
         }
       };
       gbAnimationFrame = requestAnimationFrame(run);
     }
     function gbPaintMatch(data) {
-      cancelAnimationFrame(gbIdleArena);
       gbMatch = data;
       const active = data.status === "active";
+      if (!active) cancelAnimationFrame(gbIdleArena);
       if (!isAdmin) gbResumeMarker(active);
       gbEl("gbArenaLabel").textContent = active ? "ARENA" : "SONUÇ";
       gbEl("gbArenaExit").hidden = active || !!(data.result?.showAt && (data.directorQueue || []).some(entry=>entry.at+entry.duration > Date.now()));
@@ -20225,14 +20538,18 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       const scheduled = data.directorQueue?.some(entry=>entry.at+entry.duration > (data.directorPausedAt || Date.now()));
       if (scheduled || gbV2Replay) {
         cancelAnimationFrame(gbAnimationFrame);
-        if (data.revision !== gbStageRevision && scene?.effect) gbArenaEffect(scene.effect,true);
+        if (data.revision !== gbStageRevision && scene?.effect) {gbRecordMotionImpact(scene);gbArenaEffect(scene.effect,true);}
         gbStartDirectorPlayback();
       } else if (scene && !scene.programRef && data.revision !== gbStageRevision && (gbStageRevision >= 0 || Date.now()-scene.at < 4000)) {
         gbPlayScene(scene);
       } else if (data.revision !== gbStageRevision) {
         gbFrame();
-        gbEl("gbSceneLabel").textContent = scene?.summary || "Karşılaşma başladı";
+        gbEl("gbSceneLabel").textContent = gbPublicSceneLabel(scene?.summary);
         if (!active) gbShowResult();
+        else {
+          gbArenaMessage(scene ? "ready" : "matched",scene ? "Gösteri sahnesi hazırlanıyor" : "Rakip eşleşti · Robotlar hazırlanıyor");
+          gbArenaStandby();
+        }
       }
       for (const side of ["left","right"]) for (const part of gbPhysical) {
         if (data.robots[side].health?.parts?.[part]?.detached) gbArenaEffect({side,part,type:"detach"},false);
@@ -20242,30 +20559,6 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       }
       if (isAdmin) gbRenderArenaDirector(data);
       gbStageRevision = data.revision;
-      if (active && data.revision === 0) gbStartArenaIdle(data);
-    }
-    function gbStartArenaIdle(data) {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const idle = Object.entries(data.robots).filter(([,robot])=>robot.idleAnimation);
-      if (!idle.length) return;
-      void Promise.all(idle.map(([,robot])=>gbPrepareGeometry(robot))).then(()=>{
-        if (gbMatch?.id !== data.id || gbMatch.revision !== data.revision) return;
-        const clips = idle.map(([side,robot])=>[side,gbState.animations[robot.idleAnimation]])
-          .filter(([,clip])=>clip?.duration <= 20000);
-        if (!clips.length) return;
-        const start = performance.now();
-        const render = now=>{
-          if (gbMatch?.id !== data.id || gbMatch.revision !== 0) return;
-          const poses = {};
-          for (const [side,clip] of clips) {
-            const sample = gbClipSample(clip,((now-start)%clip.duration)/clip.duration,()=>{});
-            if (sample) poses[side] = {...data.robots[side].idlePose,...sample.pose};
-          }
-          gbFrame(poses);
-          gbIdleArena = requestAnimationFrame(render);
-        };
-        gbIdleArena = requestAnimationFrame(render);
-      }).catch(()=>{});
     }
     function gbStopArena() {
       gbStopMatch?.(); gbStopMatch = null;
@@ -20273,6 +20566,11 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       gbResetDirectorPlayback();
       cancelAnimationFrame(gbAnimationFrame); cancelAnimationFrame(gbIdleArena); clearTimeout(gbResultTimer);
       gbMatch = null; gbMatchId = ""; gbStageRevision = -1; gbRigKeys = {}; gbRigBounds = {}; gbDebris.clear();
+      gbArenaLastFrame = null;
+      gbArenaStatusKey = "";
+      gbEl("gbArena").dataset.playing = "";
+      gbClearMotionEffects();
+      gbResetMotionFeedback();
       gbEl("gbFx").replaceChildren();
       gbEl("gbResult").hidden = true;
       if (gbFullscreenEntered && document.fullscreenElement === gbEl("gbPanel")) document.exitFullscreen?.().catch(()=>{});
@@ -20301,7 +20599,14 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       const session = gbSession();
       gbMatchId = gbId(id);
       gbShowPage("arena");
-      gbStatus("Karşılaşma yükleniyor…");
+      gbArenaIntroStart = performance.now();
+      gbArenaMessage("loading","Arena yükleniyor");
+      gbEl("gbSceneLabel").textContent = "";
+      gbEl("gbRigLeft").replaceChildren();
+      gbEl("gbRigRight").replaceChildren();
+      gbEl("gbHudLeft").replaceChildren();
+      gbEl("gbHudRight").replaceChildren();
+      gbEl("gbArenaExit").hidden = true;
       gbFitStage();
       if (typeof ResizeObserver === "function") {
         gbStageResize ||= new ResizeObserver(gbFitStage);
@@ -20316,11 +20621,18 @@ function gbProgram(steps,clips,initial,prepareMotion) {
           gbStatus("");
           gbPaintMatch(data);
           if (data.status === "finished") void gbReconcileHold({release:{robotId:data.players[gbPerspective().left].robotId,hold:data.players[gbPerspective().left].hold}}).catch(()=>{});
-        } catch (error) { gbStatus(gbPermission(error),true); }
-      },error => gbStatus(gbPermission(error),true));
+        } catch (error) { gbHandleArenaError(error); }
+      },gbHandleArenaError);
+    }
+    function gbHandleArenaError(error) {
+      if (!gbIsOpen() || gbPage !== "arena") return;
+      if (isAdmin) gbStatus(gbPermission(error),true);
+      else if (error?.code === "unavailable" || !navigator.onLine) gbArenaMessage("offline","Bağlantı bekleniyor · Maç korunuyor");
+      else gbArenaMessage("arena-error","Arena verisi yüklenemedi");
     }
 
     let gbV2FrameId = 0, gbV2Replay = null, gbV2Playback = "", gbV2Visual = null, gbV2Opening = null, gbV2Task = 0;
+    let gbV2Waiting = "", gbV2EffectKey = "";
     let gbPreviewFrame = 0, gbPreviewVersion = 0;
     const gbV2Pending = new Map();
     const gbV2Failed = new Set();
@@ -20328,8 +20640,11 @@ function gbProgram(steps,clips,initial,prepareMotion) {
     const gbV2Programs = new WeakMap(), gbV2Tracks = new WeakMap();
 
     function gbMixPose(from,to,progress) {
-      return Object.fromEntries([...new Set([...Object.keys(from || {}),...Object.keys(to || {})])].map(key=>
-        [key,(from?.[key] || 0)*(1-progress)+(to?.[key] || 0)*progress]));
+      return Object.fromEntries([...new Set([...Object.keys(from || {}),...Object.keys(to || {})])].map(key=>{
+        const a = from?.[key] || 0, b = to?.[key] || 0;
+        const delta = key === "lift" || key === "advance" ? b-a : (((b-a+180)%360+360)%360)-180;
+        return [key,a+delta*progress];
+      }));
     }
     function gbV2Get(kind,id,onReady=gbStartDirectorPlayback) {
       const key = `gbMedia2:${kind}:${id}`;
@@ -20339,7 +20654,8 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         void gbMedia(kind,id).then(onReady,error=>{
           gbV2Pending.delete(key);
           gbV2Failed.add(key);
-          if (gbIsOpen()) gbStatus(gbPermission(error),true);
+          if (gbIsOpen() && gbPage === "arena") gbArenaMessage("buffering",error?.code === "unavailable" ? "Bağlantı bekleniyor · Arena açık" : "Sahne yükleniyor · Arena açık");
+          else if (gbIsOpen()) gbStatus(gbPermission(error),true);
         }).finally(()=>gbV2Pending.delete(key));
       }
       return null;
@@ -20358,9 +20674,9 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         if (!gbV2Programs.has(row)) {
           const {duration,tracks} = row.timeline;
           const clips = Object.fromEntries(tracks.map(track=>[track.clip.id,gbClipRef(track.clip)]));
-          const adapted = tracks.map(({clip,...track})=>({...track,animation:clip.id,fromPose:clip.frames[0].pose,
+          const adapted = tracks.map(({clip,...track})=>({...track,animation:clip.id,fromPose:clip.frames[0].pose,contact:gbContactCue(undefined,clip.id),
             fromX:track.fromX ?? gbMatch.robots[track.side].x ?? 0,toX:track.toX ?? gbMatch.robots[track.side].x ?? 0}));
-          gbV2Programs.set(row,{duration,tracks:adapted,clips});
+          gbV2Programs.set(row,{duration,tracks:adapted,clips,combat:row.timeline.combat,baseline:row.timeline.baseline});
         }
         return gbV2Programs.get(row);
       }
@@ -20374,6 +20690,9 @@ function gbProgram(steps,clips,initial,prepareMotion) {
     }
     function gbV2Effects(effect) {
       const svg = gbEl("gbStage");
+      const key = effect ? JSON.stringify(effect) : "";
+      if (gbV2EffectKey === key) return;
+      gbV2EffectKey = key;
       if (!effect) { svg.style.filter = ""; svg.style.removeProperty("--gb-active-light"); return; }
       const clean = gbEffects(effect);
       const color = clean.light || clean.aura || clean.tint || clean.spark;
@@ -20397,7 +20716,7 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         const track = relevant.findLast(item=>item.at <= elapsed) || relevant[0];
         const clip = program.clips[track.animation];
         const progress = Math.max(0,Math.min(1,(elapsed-track.at)/track.duration));
-        const reach = Math.min(1,Math.max(0,elapsed-track.at)/Math.min(240,track.duration*.5));
+        const reach = gbEase(Math.max(0,elapsed-track.at)/Math.min(240,track.duration*.5));
         const nearStart = track === relevant[0] && opening?.poses?.[side] != null;
         const starting = nearStart ? opening.poses[side] : track.fromPose;
         const sample = progress > 0 && progress < 1 ? gbClipSample(clip,progress) : null;
@@ -20407,7 +20726,7 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         if (gbPerformance(robot.health) === 0 && !["fall","stagger","collapse"].includes(clip.id) && gbMatch.status === "active" && !track.stopAllowed) pose = previous?.poses?.[side] || robot.pose || {};
         poses[side] = pose;
         const actualX = nearStart ? opening.positions[side] ?? track.fromX : track.fromX;
-        positions[side] = actualX+(track.toX-actualX)*progress;
+        positions[side] = gbTravel(actualX === track.fromX ? track : {...track,fromX:actualX},progress);
         if (track.toScale != null) scales[side] = track.fromScale+(track.toScale-track.fromScale)*progress;
         if (typeof track.fromBattery === "number") frameHealth[side] = Math.round(track.fromBattery+(track.toBattery-track.fromBattery)*progress);
         if (sample) camera = {zoom:sample.camera.zoom,shake:Math.max(camera.shake,sample.camera.shake)};
@@ -20420,13 +20739,12 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       cancelAnimationFrame(gbV2FrameId);
       const session = ++gbV2Task;
       const render = () => {
-        if (session !== gbV2Task || !gbMatch || !gbIsOpen()) return;
+        if (session !== gbV2Task || !gbMatch || !gbIsOpen() || document.visibilityState === "hidden") return;
         const now = gbV2Replay ? Date.now() : gbMatch.directorPausedAt || Date.now();
         const queue = gbV2Replay ? [gbV2Replay] : gbMatch.directorQueue || [];
         const current = queue.find(item=>item.at+item.duration > now);
         if (!current) {
           if (gbV2Replay) {gbV2Replay = null; gbV2Playback = ""; gbStartDirectorPlayback(); return;}
-          if (gbV2Playback) gbFrame();
           gbV2Finished();
           return;
         }
@@ -20437,15 +20755,31 @@ function gbProgram(steps,clips,initial,prepareMotion) {
           const next = gbV2Program(gbV2Get("events",waiting.id));
           if (next) for (const clip of Object.values(next.clips)) if (clip.chunks) gbV2Get("animations",clip.chunks[0].id);
         }
-        if (!program) return;
+        if (!program || now < current.at) {
+          if (gbV2Waiting !== current.id) {
+            gbV2Waiting = current.id;
+            gbEl("gbArena").dataset.playing = "";
+            gbClearMotionEffects();
+            gbArenaMessage("buffering",gbMatch.directorPausedAt ? "Sahne bekletiliyor" : "Gösteri sahnesi hazırlanıyor");
+            gbArenaStandby(true);
+          }
+          if (program && !gbMatch.directorPausedAt) gbV2FrameId = requestAnimationFrame(render);
+          return;
+        }
         const elapsed = Math.max(0,now-current.at);
         if (gbV2Playback !== current.id) {
-          gbV2Opening = gbV2Visual;
+          gbV2Waiting = "";
+          cancelAnimationFrame(gbIdleArena);
+          gbV2Opening = gbArenaLastFrame || gbV2Visual;
           gbV2Playback = current.id;
-          gbEl("gbSceneLabel").textContent = row.summary || "Sahne";
+          gbEl("gbArena").dataset.playing = "true";
+          gbSetArenaPhase(program);
+          gbEl("gbSceneLabel").textContent = gbPublicSceneLabel(row.summary);
           gbEl("gbReplay").disabled = false;
         }
-        gbV2Visual = gbV2Sample(program,elapsed,gbV2Opening,gbV2Visual);
+        if (gbMatch.directorPausedAt && !gbV2Replay) gbArenaMessage("paused","Sahne duraklatıldı");
+        else if (gbArenaStatusKey === "paused" || gbArenaStatusKey === "offline") gbSetArenaPhase(program);
+        gbV2Visual = gbAnimatedArenaFrame(program,elapsed,gbV2Opening,gbV2Visual);
         gbFrame(gbV2Visual.poses,gbV2Visual.camera,elapsed,gbV2Visual.positions,gbV2Visual.scales,gbV2Visual.frameHealth);
         gbV2Effects(gbV2Visual.effect);
         if (gbMatch.directorPausedAt && !gbV2Replay) return;
@@ -20454,15 +20788,20 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       render();
     }
     function gbV2Finished() {
+      gbV2Waiting = "";
       gbV2Effects(null);
+      gbClearMotionEffects();
+      gbEl("gbArena").dataset.playing = "";
       gbV2Visual = null;
       gbV2Playback = "";
       if (gbMatch?.status === "finished") { gbEl("gbArenaExit").hidden = false; gbShowResult(); }
+      else if (gbMatch?.status === "active") {gbArenaMessage("ready","Gösteri sahnesi hazırlanıyor");gbArenaStandby();}
     }
     function gbResetDirectorPlayback() {
       ++gbV2Task;
       cancelAnimationFrame(gbV2FrameId);
       gbV2Replay = null;
+      gbV2Waiting = "";
       gbV2Opening = null;
       gbV2Effects(null);
       gbV2Visual = null;
@@ -20476,7 +20815,7 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       const row = await gbMedia("events",id);
       if (!gbMatch || row.matchId !== gbMatch.id) return;
       gbEl("gbResult").hidden = true;
-      gbV2Replay = {id,at:Date.now(),duration:row.program.duration};
+      gbV2Replay = {id,at:Date.now(),duration:row.program?.duration || row.timeline?.duration || 0};
       gbV2Playback = "";
       gbStartDirectorPlayback();
     }
@@ -20517,6 +20856,211 @@ function gbProgram(steps,clips,initial,prepareMotion) {
         gbPreviewIdleFrames.set(preview,requestAnimationFrame(render));
       };
       gbPreviewIdleFrames.set(preview,requestAnimationFrame(render));
+    }
+
+    const gbMotionProfiles = new WeakMap();
+    const gbMotionEffects = new Map();
+    let gbArenaLastFrame = null, gbArenaIntroStart = 0;
+    let gbArenaStatusKey = "", gbArenaReduced = null, gbMechanicalShock = null;
+    const gbPhaseStatus = {
+      intro:"Robotlar hazır · Açılış başlıyor",approach:"Robotlar yaklaşıyor",combat:"Karşılaşma başladı",
+      special:"Özel hareket başlıyor",closing:"Karşılaşma tamamlanıyor"
+    };
+    function gbArenaMessage(key,text) {
+      if (!navigator.onLine && key !== "offline" && key !== "closing") {
+        key = "offline";
+        text = "Bağlantı bekleniyor · Maç korunuyor";
+      }
+      if (gbArenaStatusKey === key) return;
+      gbArenaStatusKey = key;
+      const line = gbEl("gbArenaMessage");
+      line.dataset.phase = key;
+      line.querySelector("span").textContent = text;
+      line.hidden = !text;
+    }
+    function gbPublicSceneLabel(value) {
+      const text = typeof value === "string" ? value : "";
+      return /admin|operatör|simülasyon|yönetici|direktör/i.test(text.toLocaleLowerCase("tr-TR")) ? "" : text;
+    }
+    function gbMotionPreferences() {
+      return (gbArenaReduced ||= matchMedia("(prefers-reduced-motion: reduce)")).matches;
+    }
+    function gbClearMotionEffects() {
+      gbMotionEffects.clear();
+      gbEl("gbCombatFx").replaceChildren();
+    }
+    function gbRecordMotionImpact(scene,force=false) {
+      const impact = scene?.effect;
+      if (!impact || !["impact","detach","failure"].includes(impact.type)) return;
+      if (scene.id && scene.id === gbMechanicalShock?.id && !force) return;
+      const at = force ? Date.now() : scene.at;
+      if (Date.now()-at > 480) return;
+      gbMechanicalShock = {...impact,id:scene.id,at};
+    }
+    function gbMechanicalFeedback(poses,contact=[]) {
+      const shock = gbMechanicalShock;
+      if (!shock || gbMotionPreferences() || contact.some(row=>row.beat.hit && row.beat.victim === shock.side && row.age > -85 && row.age < 235)) return;
+      const p = (Date.now()-shock.at)/430;
+      if (p >= 1 || p < 0) return;
+      const weight = Math.sqrt(gbCombatBody(gbMatch.robots[shock.side]).mass);
+      const amplitude = Math.min(25,(shock.severity || (shock.type === "detach" ? 72 : 40))*.44/Math.max(.6,weight));
+      const pulse = Math.sin(p*Math.PI*3.6)*(1-p)**2*amplitude;
+      const pose = poses[shock.side] ||= {...gbMatch.robots[shock.side].pose};
+      const hinges = {head:"neck",leftArm:"armB",rightArm:"armF",leftLeg:"kneeB",rightLeg:"kneeF",sensor:"neck"};
+      const joint = hinges[shock.part] || "body";
+      pose[joint] = (pose[joint] || 0)+pulse;
+      if (joint !== "body") pose.body = (pose.body || 0)-pulse*.34;
+    }
+    function gbFxElement(key,markup) {
+      if (!gbMotionEffects.has(key)) {
+        const group = document.createElementNS("http://www.w3.org/2000/svg","g");
+        group.setAttribute("pointer-events","none");
+        group.innerHTML = markup;
+        gbEl("gbCombatFx").append(group);
+        gbMotionEffects.set(key,group);
+      }
+      return gbMotionEffects.get(key);
+    }
+    function gbArenaX(side,coordinate) {
+      return gbPerspective().left === side ? 290+coordinate : 830-coordinate;
+    }
+    function gbImpactMarker(beat) {
+      const attacker = gbArenaX(beat.attacker,beat[beat.attacker]);
+      const victim = gbArenaX(beat.victim,beat[beat.victim]);
+      const facing = Math.sign(victim-attacker) || 1;
+      return {attacker,victim,facing,tip:victim-facing*(beat.floor ? 16 : 43)};
+    }
+    function gbEffectPositions(batch,footfalls,elapsed) {
+      const active = new Set();
+      const reduce = gbMotionPreferences();
+      for (const {beat,age} of batch) {
+        const key = `${beat.attacker}:${beat.type}:${beat.at}`;
+        const marker = gbImpactMarker(beat);
+        const energy = beat.type === "beam" || beat.type === "shockwave";
+        if (energy && age < 280) {
+          active.add(`${key}:energy`);
+          const x = marker.attacker+marker.facing*82, floor = beat.floor;
+          const y = floor ? 422 : 181-beat.lift;
+          const effect = gbFxElement(`${key}:energy`,floor ? `<ellipse class="gb-wave-fade"/><ellipse class="gb-wave-ring"/><ellipse class="gb-wave-core"/>` :
+            `<path class="gb-beam-aura"/><path class="gb-beam-main"/><path class="gb-beam-core"/><circle class="gb-charge"/><circle class="gb-charge-core"/>`);
+          effect.setAttribute("opacity",`${age < 0 ? gbEase((age+beat.windup)/beat.windup) : 1-gbEase(age/280)}`);
+          effect.setAttribute("transform",`translate(${x} ${y}) scale(${marker.facing} 1)`);
+          const progress = gbUnit(age/220);
+          if (floor) {
+            const radius = 18+210*gbEase(progress);
+            for (const [i,ellipse] of [...effect.children].entries()) {
+              ellipse.setAttribute("rx",`${radius+i*12}`);
+              ellipse.setAttribute("ry",`${(radius+i*12)*.145}`);
+              ellipse.setAttribute("cx",`${radius*.32}`);
+            }
+          } else {
+            const end = beat.hit ? Math.abs(marker.tip-x) : Math.max(120,Math.abs(marker.victim-x)+90);
+            const length = age < 0 ? 0 : end*gbEase(Math.min(1,age/54+.20));
+            for (let i=0;i<3;i++) effect.children[i].setAttribute("d",`M0 0H${length}`);
+            effect.children[3].setAttribute("r",`${age < 0 ? 4+16*gbEase((age+beat.windup)/beat.windup) : 8-6*progress}`);
+            effect.children[4].setAttribute("r",`${age < 0 ? 2+5*gbEase((age+beat.windup)/beat.windup) : 4-2*progress}`);
+          }
+        }
+        if (!beat.hit || age < 0 || age > 470) continue;
+        const life = gbUnit(age/470);
+        const impactY = beat.floor ? 404 : beat.type === "kick" || beat.type === "spinKick" ? 233-beat.targetLift : 176-beat.targetLift;
+        const burst = gbFxElement(key,`<circle class="gb-impact-flash" r="11"/><ellipse class="gb-impact-ring" rx="16" ry="8"/>
+          <path class="gb-impact-sparks" d="M8 0h30m-43-6 26-20m-26 15-8-20m9 33-27-11m34 19 14 18m-24-15-23 13m-3-26-14 2m62-7 20-7"/>`);
+        const motion = reduce ? .4 : 1;
+        active.add(key);
+        burst.setAttribute("class",energy ? "gb-impact gb-impact-energy" : "gb-impact");
+        burst.setAttribute("transform",`translate(${marker.tip} ${impactY}) scale(${(.55+1.55*gbEase(life)*motion)*beat.force})`);
+        burst.setAttribute("opacity",`${(1-life)**2}`);
+      }
+      if (!reduce) for (const entry of footfalls) {
+        const age = elapsed-entry.at;
+        if (age < 0 || age > 340) continue;
+        const track = entry.track, key = `foot:${track.side}:${entry.at}`, p = gbUnit(age/340);
+        const x = gbArenaX(track.side,gbTravel(track,(entry.at-track.at)/track.duration));
+        const dust = gbFxElement(key,`<ellipse class="gb-landing-ring" rx="28" ry="5"/><path class="gb-landing-smoke" d="M-38 0Q-31-12-14-6Q0-19 11-7Q29-12 38 0Z"/>`);
+        active.add(key);
+        dust.setAttribute("transform",`translate(${x} 421) scale(${(.60+p*1.32)*entry.force})`);
+        dust.setAttribute("opacity",`${.78*(1-p)**2}`);
+      }
+      for (const [key,element] of gbMotionEffects) if (!active.has(key)) {
+        element.remove();
+        gbMotionEffects.delete(key);
+      }
+      gbEl("gbArena").dataset.contact = batch.some(({beat,age})=>beat.hit && age>=0 && age<=beat.stop) ? "hit" : "";
+    }
+    function gbPreparedMotion(program) {
+      const previous = gbMotionProfiles.get(program);
+      if (previous) return previous;
+      const prepared = program.combat ? program : gbChoreograph(program,gbMatch.robots);
+      const profile = {program:prepared,footfalls:gbFootfallBeats(prepared)};
+      gbMotionProfiles.set(program,profile);
+      return profile;
+    }
+    function gbAnimatedArenaFrame(raw,elapsed,opening,previous) {
+      const {program,footfalls} = gbPreparedMotion(raw);
+      const reduce = gbMotionPreferences();
+      const sampleTime = reduce ? elapsed : gbHitClock(program.combat,elapsed);
+      const visual = gbV2Sample(program,sampleTime,opening,previous);
+      const reaction = gbReaction(program.combat,elapsed);
+      for (const side of gbCombatSides) {
+        const base = visual.poses[side] || gbMatch.robots[side].pose || {};
+        const neutral = visual.positions[side] ?? gbMatch.robots[side].x ?? 0;
+        const recoil = reduce ? .24 : 1;
+        visual.poses[side] = {...base};
+        for (const [joint,value] of Object.entries(reaction.pose[side])) visual.poses[side][joint] = (base[joint] || 0)+value*recoil;
+        visual.positions[side] = neutral+reaction.displacement[side];
+      }
+      visual.camera.shake = reduce ? 0 : reaction.shake;
+      gbMechanicalFeedback(visual.poses,reaction.visible);
+      gbEffectPositions(reaction.visible,footfalls,elapsed);
+      return visual;
+    }
+    function gbArenaStandby(buffering=false) {
+      cancelAnimationFrame(gbIdleArena);
+      if (!gbMatch || gbMatch.status !== "active") return;
+      const matchId = gbMatch.id;
+      const initial = !gbMatch.lastScene;
+      const base = gbArenaLastFrame;
+      const started = performance.now();
+      const render = now=>{
+        if (gbMatch?.id !== matchId || !gbIsOpen() || gbPage !== "arena" || document.visibilityState === "hidden") return;
+        const age = Math.max(0,now-started), opening = now-gbArenaIntroStart;
+        const poses = {}, positions = {};
+        for (const [index,side] of gbCombatSides.entries()) {
+          const robot = gbMatch.robots[side];
+          const ambient = gbAmbientPose(initial ? opening : age,index,gbCombatBody(robot),initial);
+          const neutral = robot.idlePose || {};
+          const clip = gbState.animations[robot.idleAnimation];
+          const authored = clip?.frames && clip.duration <= 20000 && gbMixMotion(clip,(age%clip.duration)/clip.duration);
+          const motion = authored?.pose || ambient.pose;
+          const operational = gbPerformance(robot.health) > 0;
+          const settled = buffering ? base?.poses?.[side] || neutral : robot.pose || {};
+          const rest = !operational ? settled : initial ? {...neutral,...motion} : gbMixPose(settled,motion,.19);
+          poses[side] = gbMixPose(base?.poses?.[side] || robot.pose || {},rest,gbEase(age/240));
+          const settledX = robot.x || 0, seenX = base?.positions?.[side] ?? settledX;
+          positions[side] = operational && initial ? ambient.x+settledX : buffering ? seenX : seenX+(settledX-seenX)*gbEase(age/240);
+        }
+        gbMechanicalFeedback(poses);
+        gbFrame(poses,undefined,age,positions);
+        if (initial && opening >= 980) gbArenaMessage("ready","Rakip hazır · Gösteri sahnesi hazırlanıyor");
+        gbIdleArena = requestAnimationFrame(render);
+      };
+      if (gbMotionPreferences()) {gbFrame();if (initial) gbArenaMessage("ready","Rakip hazır · Gösteri sahnesi hazırlanıyor");return;}
+      render(started);
+    }
+    function gbSetArenaPhase(program) {
+      const phase = program?.combat?.phase;
+      gbArenaMessage(phase || "scene",gbPhaseStatus[phase] || "Sahne başladı");
+    }
+    function gbResetMotionFeedback() { gbMechanicalShock = null; }
+    function gbWakeArena() {
+      if (!gbMatch || !gbIsOpen() || gbPage !== "arena" || document.visibilityState === "hidden") return;
+      if (!navigator.onLine) {gbArenaMessage("offline","Bağlantı bekleniyor · Maç korunuyor");return;}
+      gbV2Failed.clear();
+      const clock = gbMatch.directorPausedAt || Date.now();
+      if (gbV2Replay || gbMatch.directorQueue?.some(item=>item.at+item.duration > clock)) gbStartDirectorPlayback();
+      else if (gbMatch.lastScene?.timeline && gbMatch.lastScene.at+gbMatch.lastScene.timeline.duration > clock) gbPlayScene(gbMatch.lastScene);
+      else if (gbMatch.status === "active") {gbArenaMessage("ready","Rakip hazır · Gösteri sahnesi hazırlanıyor");gbArenaStandby();}
     }
 
     let gbPage = "garage", gbEditId = "", gbEditVersion = 0, gbEditParts = {}, gbStopProfile = null, gbStopDirector = null, gbRefreshTask = null;
@@ -20895,6 +21439,9 @@ function gbProgram(steps,clips,initial,prepareMotion) {
       }
     }
     function gbInit() {
+      window.addEventListener("online",gbWakeArena);
+      window.addEventListener("offline",gbWakeArena);
+      document.addEventListener("visibilitychange",gbWakeArena);
       gbEl("gbOpen").addEventListener("click",()=>void gbOpenPanel());
       gbEl("gbPanel").addEventListener("cancel",event => { event.preventDefault(); gbClosePanel(); });
       gbEl("gbPanel").addEventListener("click",gbOnAction);
