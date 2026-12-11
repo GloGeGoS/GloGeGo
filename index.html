@@ -113,6 +113,124 @@ GloGeGo APEX integration / deployment notes:
 </style>
   <title>GloGeGo | APEX</title>
   <style>
+    #gbPanel { --gb-bg:#12191d; --gb-surface:#1c2529; --gb-line:#3a484b; --gb-ink:#eff1e9; --gb-muted:#a2b2b3; --gb-accent:#ff955e; --gb-cyan:#80cfcb; color-scheme:dark; position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; border:0; padding:0; color:var(--gb-ink); background:var(--gb-bg); font-family:system-ui,sans-serif; overflow:hidden; }
+    #gbPanel[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr); }
+    #gbPanel [hidden] { display:none !important; }
+    #gbPanel button,#gbPanel input,#gbPanel select,#gbPanel textarea { font:inherit; }
+    #gbPanel button { color:var(--gb-ink); background:#202b2e; border:1px solid #4d5d5e; border-radius:6px; padding:8px 12px; cursor:pointer; line-height:1.2; }
+    #gbPanel button:hover { border-color:var(--gb-accent); color:#fff; }
+    #gbPanel button:disabled { opacity:.42; cursor:default; }
+    #gbPanel .gb-primary { background:var(--gb-accent); color:#1b1714; border-color:var(--gb-accent); font-weight:800; }
+    #gbPanel .gb-primary:hover { background:#ffb285; color:#1b1714; }
+    #gbPanel :focus-visible { outline:2px solid #c8f8ed; outline-offset:2px; }
+    #gbPanel :is(input,select,textarea) { background:#11191c; color:var(--gb-ink); border:1px solid #566466; border-radius:5px; min-width:0; width:100%; padding:8px 9px; box-sizing:border-box; }
+    #gbPanel input[type="color"] { padding:3px; min-height:38px; }
+    #gbPanel label { display:grid; gap:4px; font-size:.82rem; color:#c0cccc; }
+    #gbPanel h1,#gbPanel h2,#gbPanel h3,#gbPanel p { margin:0; }
+    #gbPanel h1 { font-size:clamp(1.9rem,4.3vw,3.75rem); line-height:1; letter-spacing:-.07em; }
+    #gbPanel h2 { font-size:1.08rem; }
+    #gbPanel .gb-muted { color:var(--gb-muted); font-size:.86rem; }
+    .gb-header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:16px; padding:10px clamp(12px,2vw,34px); border-bottom:1px solid var(--gb-line); background:#151f24; }
+    #gbPanel .gb-brand { background:transparent; border:0; display:flex; align-items:center; padding:0; gap:7px; font-size:1.42rem; letter-spacing:-.08em; white-space:nowrap; }
+    .gb-brand span { color:var(--gb-accent); }
+    .gb-brand>span { font-size:1.75rem; }
+    #gbNav { display:flex; gap:2px; justify-content:center; flex-wrap:wrap; }
+    #gbPanel #gbNav button { border-color:transparent; background:transparent; color:var(--gb-muted); font-size:.83rem; white-space:nowrap; }
+    #gbPanel #gbNav button[aria-current] { color:var(--gb-ink); border-color:#4b595d; background:#283439; }
+    .gb-header-tools { display:flex; align-items:center; gap:6px; }
+    #gbPanel #topInvBtn { font-size:.83rem!important; }
+    #gbClose { font-size:1.1rem!important; }
+    #gbStatus { padding:8px clamp(12px,2vw,34px); background:#263439; color:#d8e7e3; font-size:.85rem; border-bottom:1px solid var(--gb-line); }
+    #gbStatus[data-error="true"] { background:#512e29; color:#fff0df; }
+    .gb-scroll { min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(ellipse at 70% 0%,#293941,#151e23 58%,#12191d); }
+    .gb-scroll>section:not(#gbArena) { width:min(1320px,100%); margin:0 auto; padding:clamp(16px,3vw,42px); box-sizing:border-box; }
+    .gb-title { display:flex; justify-content:space-between; align-items:end; gap:12px; margin-bottom:24px; }
+    .gb-robot-grid,.gb-shop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr)); gap:14px; }
+    .gb-card,.gb-control-panel { min-width:0; background:linear-gradient(150deg,#26343a,#1c272c 60%,#1a2429); border:1px solid var(--gb-line); border-radius:9px; padding:14px; display:grid; align-content:start; gap:10px; }
+    .gb-card :is(h2,h3,p) { overflow-wrap:anywhere; }
+    .gb-robot-frame { position:relative; overflow:hidden; border-radius:6px; min-height:168px; background:radial-gradient(ellipse at 50% 65%,#657370,#3e504e 34%,#233033 65%,#151c20); border:1px solid #556463; display:grid; place-items:center; }
+    .gb-robot-frame svg { width:100%; height:205px; }
+    .gb-card-header,.gb-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:space-between; }
+    .gb-meter { display:grid; gap:4px; min-width:0; }
+    .gb-meter label { display:flex!important; justify-content:space-between; gap:8px; font-size:.71rem!important; }
+    .gb-meter meter { width:100%; height:11px; display:block; border:0; appearance:none; }
+    .gb-meter meter::-webkit-meter-bar { border:0; background:#12191e; border-radius:3px; }
+    .gb-meter meter::-webkit-meter-optimum-value { background:#87c8a5; border-radius:2px; }
+    .gb-meter.gb-battery meter::-webkit-meter-optimum-value { background:#dcc06c; }
+    .gb-build-grid { display:grid; grid-template-columns:minmax(230px,1fr) minmax(260px,1.2fr); gap:18px; align-items:start; }
+    .gb-preview { position:sticky; top:8px; display:grid; place-items:center; min-height:270px; background:radial-gradient(ellipse at 55% 52%,#647674,#364b4e 42%,#232f37 72%,#182126); border:1px solid #566465; border-radius:9px; overflow:hidden; }
+    .gb-preview::before { position:absolute; inset:0; content:""; pointer-events:none; opacity:.3; background:linear-gradient(90deg,#b9d6d319 1px,transparent 1px),linear-gradient(#b9d6d319 1px,transparent 1px); background-size:26px 26px; }
+    .gb-preview>svg { width:min(98%,480px); height:min(55vh,460px); z-index:1; }
+    .gb-blueprint { position:absolute; top:12px; left:12px; z-index:2; color:#e8f6ee; display:flex; gap:6px; font:700 .8rem ui-monospace,monospace; }
+    .gb-blueprint span { color:var(--gb-accent); }
+    .gb-preview-count { position:absolute; bottom:10px; right:12px; color:#e8f6ee; font:700 .75rem ui-monospace,monospace; }
+    .gb-form-top { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .gb-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .gb-slot { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:4px; }
+    #gbPanel .gb-slot button { padding:8px; }
+    .gb-short { width:min(100%,440px); }
+    .gb-list { display:grid; gap:7px; }
+    .gb-list-row { background:#1c282e; border:1px solid #3d4f54; padding:10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    .gb-filters { margin:0 0 12px; width:min(100%,215px); }
+    .gb-direct-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    #gbDirectorPreview { width:100%; height:clamp(180px,30vh,400px); background:radial-gradient(ellipse,#466263,#16252a 74%); border-radius:6px; }
+    #gbDirectorStatus { margin-bottom:10px; }
+    #gbDirector form,#gbArenaDirect form { display:grid; gap:9px; }
+    #gbDirector summary { cursor:pointer; }
+    .gb-item-icon { width:37px; height:37px; display:grid; place-items:center; color:#a6ddd3; border:1px solid #638c88; background:#293f43; border-radius:7px; font-size:1.25rem; }
+    #gbPanel[data-view="arena"] .gb-header { display:none; }
+    #gbPanel[data-view="arena"] { grid-template-rows:auto minmax(0,1fr); }
+    #gbArena { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100%; min-height:0; position:relative; background:#101519; }
+    .gb-arena-top { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:start; padding:10px 14px 8px; gap:12px; background:#121b20; }
+    .gb-hud { display:grid; gap:4px; min-width:0; }
+    .gb-hud:nth-last-child(1) { text-align:right; }
+    .gb-hud h2 { overflow-wrap:anywhere; }
+    .gb-hud-bar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
+    .gb-damage { display:flex; gap:3px; flex-wrap:wrap; }
+    #gbHudRight .gb-damage { justify-content:end; }
+    .gb-damage span { border:1px solid #506b6e; border-radius:3px; padding:1px 4px; color:#b6d1cd; font-size:.67rem; }
+    .gb-damage span[data-hit=true] { border-color:#ef976b; color:#ffe0c8; background:#5b3c30; }
+    .gb-damage span[data-off=true] { border-color:#fa8d8d; color:#ffb6b6; background:#542d30; }
+    .gb-round { display:grid; text-align:center; align-items:center; align-self:center; gap:0; padding:6px 10px; border:1px solid #5e726f; box-shadow:inset 0 0 12px #56706538; border-radius:5px; }
+    .gb-round span { color:#a9c9c3; font:.6rem ui-monospace,monospace; letter-spacing:.16em; }
+    .gb-round strong { font-size:1.1rem; letter-spacing:.11em; color:#ffd1ad; }
+    .gb-stage { position:relative; min-height:0; overflow:hidden; display:grid; background:#111a20; }
+    #gbStage { width:100%; height:100%; max-height:100%; }
+    .gb-arena-bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:7px 14px; background:#192327; border-top:1px solid #425055; }
+    .gb-arena-bottom>div { display:flex; gap:5px; flex-wrap:wrap; }
+    #gbSceneLabel { color:#e4cdae; font-size:.81rem; }
+    #gbRotateHint { display:none; font-size:.7rem; color:var(--gb-muted); }
+    .gb-result { place-self:center; position:absolute; width:min(92%,570px); max-height:95%; overflow:auto; padding:13px; box-sizing:border-box; background:#19242aee; border:1px solid #9caa9e; border-top:3px solid var(--gb-accent); border-radius:8px; display:grid; gap:8px; }
+    .gb-result h2 { font-size:clamp(1.2rem,4vw,2rem)!important; }
+    .gb-arena-direct { position:absolute; bottom:48px; right:12px; width:min(92%,410px); z-index:3; background:#172329f2; border:1px solid #748784; border-radius:8px; padding:12px; }
+    .gb-arena-direct { max-height:calc(100% - 57px); overflow:auto; }
+    .gb-command-log { margin:6px 0 1px; padding-inline-start:24px; font-size:.8rem; }
+    #gbArenaQueueState { margin:8px 0; }
+    .gb-damaged { filter:contrast(1.09) brightness(.84); }
+    .gb-damaged>.gb-scratch { opacity:.7; }
+    .gb-offline-part>.gb-eyes { opacity:.15; }
+    @media(max-width:800px) {
+      .gb-header { grid-template-columns:1fr auto; gap:6px; padding:7px 10px; }
+      #gbNav { grid-column:1/-1; grid-row:2; overflow:auto; flex-wrap:nowrap; justify-content:start; }
+      #gbPanel #gbNav button { padding:6px 8px; }
+      .gb-header-tools { grid-column:2; grid-row:1; }
+      .gb-title { margin-bottom:14px; }
+      .gb-build-grid { grid-template-columns:1fr; gap:10px; }
+      .gb-preview { position:relative; top:0; min-height:164px; }
+      .gb-preview>svg { height:185px; }
+      #gbPanel button { padding:6px 8px; }
+      .gb-arena-top { padding:5px 7px; gap:5px; }
+      .gb-hud h2 { font-size:.85rem!important; }
+      .gb-hud .gb-meter label { font-size:.62rem!important; }
+      .gb-hud-bar { gap:3px; }
+      .gb-round { padding:5px; }
+      .gb-round strong { font-size:.79rem; }
+      .gb-round span { display:none; }
+      .gb-arena-bottom { padding:5px 8px; }
+      .gb-arena-bottom button { font-size:.75rem!important; }
+      .gb-direct-grid { grid-template-columns:1fr; }
+    }
+    @media(orientation:portrait) and (max-width:800px) { #gbRotateHint { display:inline; } }
     .co-panel { color-scheme:dark; --co-line:#2c425a; --co-detail:#aabbd0; box-sizing:border-box; width:min(1200px,calc(100% - 28px)); max-width:none; max-height:calc(100dvh - 28px); padding:0; border:1px solid #38556e; border-radius:18px; background:#111c2a; color:#f0f5fb; box-shadow:0 28px 90px #03080dcc; overscroll-behavior:contain; }
     .co-panel::backdrop { background:#060d19ad; backdrop-filter:blur(4px); }
     .co-svg-defs { position:absolute; pointer-events:none; }
@@ -153,8 +271,6 @@ GloGeGo APEX integration / deployment notes:
     .co-identity h3 { font-size:.94rem; overflow-wrap:anywhere; }
     .co-identity p { margin:2px 0 0; }
     .co-move-tag { padding:2px 5px; color:#e4d4b0; background:#111a25; border:1px solid #8f7c5433; border-radius:5px; font:600 .77rem ui-monospace,monospace; }
-    .co-thought { border-top:1px solid #a6c4dd24; padding-top:7px; }
-    .co-thought p { max-height:4.2em; line-height:1.4; overflow:auto; font-size:.9rem; }
     .co-side p, .co-notes { white-space:pre-wrap; overflow-wrap:anywhere; }
     .co-note-box { background:#101c2a80; border-radius:7px; padding:5px 7px; }
     .co-note-box summary,.co-board-meta summary { cursor:pointer; font-size:.83rem; color:#dbe8fa; padding:3px 0; }
@@ -170,8 +286,7 @@ GloGeGo APEX integration / deployment notes:
     #coCheckWarning { color:#ffd2c9; background:#53282e; border-color:#e58574; }
     #coShowResult { margin-left:auto; }
     .co-operator { gap:6px; border-color:#526780; background:linear-gradient(150deg,#1c3046,#132131); }
-    .co-operator label { display:block; }
-    .co-operator textarea,.co-note textarea { resize:vertical; min-height:36px; max-height:110px; background:#0d1b2a; }
+    .co-note textarea { resize:vertical; min-height:36px; max-height:110px; background:#0d1b2a; }
     .co-board-stage { position:relative; min-width:0; }
     .co-board { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)); width:100%; aspect-ratio:1; box-sizing:border-box; border:5px solid #233e54; border-radius:11px; background:#416b82; overflow:hidden; box-shadow:0 14px 28px #050a106e,0 0 0 1px #7fa5bea6; }
     .co-square { position:relative; display:grid; place-items:center; border:0; border-radius:0; padding:0; margin:0; min-width:0; min-height:0; color:#173247; font:inherit; cursor:default; background:linear-gradient(147deg,#c6dce6,#9dbccd); touch-action:manipulation; }
@@ -232,15 +347,12 @@ GloGeGo APEX integration / deployment notes:
       .co-game { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:min(100%,610px); gap:8px; }
       .co-center { grid-column:1/-1; grid-row:2; }
       .co-operator { grid-column:1/-1; grid-row:1; grid-template-columns:minmax(0,1fr) auto; }
-      .co-operator>div:first-child,.co-operator>label { grid-column:1/-1; }
-      .co-operator textarea { min-height:34px; }
       .co-rail { display:contents; }
       .co-side { grid-row:3; }
       .co-side .co-note,.co-side { padding:7px; }
       .co-identity { grid-template-columns:auto minmax(0,1fr); }
       .co-move-tag { grid-column:2; justify-self:start; }
       .co-avatar { width:27px; }
-      .co-thought p { max-height:3.5em; }
       .co-notes { max-height:100px; }
     }
     @media(max-width:620px) {
@@ -2310,7 +2422,7 @@ GloGeGo APEX integration / deployment notes:
               <button id="plusBtn" class="live-btn">Tickets</button>
               <button id="gpBtn" class="live-btn">GP Mağaza</button>
               <button id="coOpen" class="live-btn" type="button">Co</button>
-              <button id="topInvBtn" class="live-btn" style="background:#1e293b; border-color:#3b82f6; color:#93c5fd;">🎒 Envanter & Takas</button>
+              <button id="gbOpen" class="live-btn" type="button">◈ GloBots</button>
               <button id="voiceToggleBtn" class="voice-toggle-btn hidden" type="button">Ses: Açık</button>
               <button id="statusToggleBtn" class="status-btn hidden">Durum</button>
               <button id="workshopOpenBtn" class="live-btn workshop-top-btn">🧩 Atölye</button>
@@ -3471,7 +3583,6 @@ GloGeGo APEX integration / deployment notes:
       <div id="coGame" class="co-game hidden">
         <aside id="coLeftCard" class="co-card co-side co-own">
           <div class="co-identity"><span class="co-avatar" aria-hidden="true">⬡</span><div><h3 id="coLeftName"></h3><p id="coLeftColor" class="co-muted"></p></div><span id="coLeftMove" class="co-move-tag" title="Son hamle"></span></div>
-          <div class="co-thought"><span class="co-muted">Düşünce</span><p id="coLeftThought" tabindex="0"></p></div>
           <details id="coNoteBox" class="co-note-box hidden">
             <summary>Yapay zekâna mesaj</summary>
             <form id="coNoteForm" class="co-note">
@@ -3513,13 +3624,10 @@ GloGeGo APEX integration / deployment notes:
         <aside class="co-rail">
           <section id="coOperator" class="co-card co-operator hidden">
             <div class="co-row"><strong id="coMoveHint" aria-live="polite">Taş seç</strong><button id="coClearSquare" class="btn secondary" type="button" disabled>Seçimi kaldır</button></div>
-            <label for="coMoveThought">Düşünce <span class="co-muted">· isteğe bağlı</span></label>
-            <textarea id="coMoveThought" class="gp-input" maxlength="420" rows="2"></textarea>
             <div class="co-row"><button id="coClaimDraw" class="btn secondary hidden" type="button">Beraberlik</button><button id="coCancel" class="btn secondary" type="button">Teknik iptal</button></div>
           </section>
           <section id="coRightCard" class="co-card co-side co-opponent">
             <div class="co-identity"><span class="co-avatar" aria-hidden="true">⬡</span><div><h3 id="coRightName"></h3><p id="coRightColor" class="co-muted"></p></div><span id="coRightMove" class="co-move-tag" title="Son hamle"></span></div>
-            <div class="co-thought"><span class="co-muted">Düşünce</span><p id="coRightThought" tabindex="0"></p></div>
             <section id="coRightNoteGroup" class="co-note-group hidden"><h4>Oyuncu mesajları</h4><div id="coRightNotes" class="co-notes" tabindex="0"></div></section>
           </section>
         </aside>
@@ -3527,6 +3635,150 @@ GloGeGo APEX integration / deployment notes:
     </section>
   </div>
 </dialog>
+<dialog id="gbPanel" aria-label="GloBots" data-view="garage">
+  <header class="gb-header">
+    <button id="gbHome" type="button" class="gb-brand" aria-label="GloBots garajı"><span aria-hidden="true">◈</span><strong>Glo<span>Bots</span></strong></button>
+    <nav id="gbNav" aria-label="GloBots bölümleri">
+      <button type="button" data-gb-page="garage" aria-current="page">Robotlarım</button>
+      <button type="button" data-gb-page="build">Robot oluştur</button>
+      <button type="button" data-gb-page="matchmaking">Maç ara</button>
+      <button type="button" data-gb-page="history">Maç geçmişi</button>
+      <button type="button" data-gb-page="shop">Mağaza</button>
+      <button type="button" data-gb-page="modules">Modüller</button>
+      <button type="button" id="gbAdminNav" data-gb-page="director" hidden>Direktör</button>
+    </nav>
+    <div class="gb-header-tools"><button type="button" id="topInvBtn">Envanter ve takas</button><button type="button" id="gbClose" aria-label="GloBots’u kapat">×</button></div>
+  </header>
+  <div id="gbStatus" role="status" hidden></div>
+  <main class="gb-scroll">
+    <section id="gbGarage" data-gb-screen="garage">
+      <div class="gb-title"><h1>Garaj</h1><button type="button" class="gb-primary" data-gb-page="build">Robot oluştur <span aria-hidden="true">↗</span></button></div>
+      <div id="gbRobotGrid" class="gb-robot-grid"></div>
+    </section>
+    <section id="gbBuild" data-gb-screen="build" hidden>
+      <div class="gb-title"><h1 id="gbBuildHeading">Robot oluştur</h1><button type="button" data-gb-page="garage">Garaj</button></div>
+      <div class="gb-build-grid">
+        <div class="gb-preview">
+          <div class="gb-blueprint"><span>◈</span><p id="gbPreviewName"></p></div>
+          <svg id="gbPreview" viewBox="-145 -185 290 455" aria-label="Robot önizlemesi"></svg>
+          <span id="gbPreviewCount" class="gb-preview-count"></span>
+        </div>
+        <form id="gbBuildForm" class="gb-control-panel">
+          <div class="gb-form-top">
+            <label>Robot adı<input name="robotName" required maxlength="48" autocomplete="off" placeholder="Atlas"></label>
+            <label>Sınıf<select name="scale"><option value="0.85">Hafif</option><option value="1" selected>Standart</option><option value="1.3">Ağır</option><option value="1.55">Titan</option></select></label>
+            <label class="gb-compact">Zırh rengi<input type="color" name="color" value="#d44b33"></label>
+            <label class="gb-compact">Göz rengi<input type="color" name="eyes" value="#74faff"></label>
+          </div>
+          <div id="gbSlots" class="gb-slots"></div>
+          <label>Aktif modül<select name="module"></select></label>
+          <button type="submit" class="gb-primary">Robotu kaydet</button>
+        </form>
+      </div>
+    </section>
+    <section id="gbFind" data-gb-screen="matchmaking" hidden>
+      <div class="gb-title"><h1>Maç ara</h1></div>
+      <form id="gbQueueForm" class="gb-control-panel gb-short">
+        <label>Karşılaşacak robot<select name="robot" required></select></label>
+        <button type="submit" class="gb-primary">Eşleşme ara</button>
+        <p id="gbQueueStatus" role="status"></p>
+        <button type="button" id="gbCancelQueue" hidden>Sıradan çık</button>
+      </form>
+    </section>
+    <section id="gbHistory" data-gb-screen="history" hidden>
+      <div class="gb-title"><h1>Maç geçmişi</h1><button type="button" id="gbHistoryRefresh">Yenile</button></div>
+      <div id="gbHistoryList" class="gb-list"></div>
+    </section>
+    <section id="gbShop" data-gb-screen="shop" hidden>
+      <div class="gb-title"><h1>Mağaza</h1><button type="button" id="gbCatalogRefresh">Kataloğu yenile</button></div>
+      <div class="gb-filters"><label>Ürün<select id="gbShopType"><option value="all">Tümü</option><option value="robots">Robot setleri</option><option value="parts">Parçalar</option><option value="modules">Modüller</option></select></label></div>
+      <div id="gbShopGrid" class="gb-shop-grid"></div>
+    </section>
+    <section id="gbModules" data-gb-screen="modules" hidden>
+      <div class="gb-title"><h1>Modüller</h1><button type="button" data-gb-page="shop">Mağazaya git</button></div>
+      <div id="gbModuleGrid" class="gb-shop-grid"></div>
+    </section>
+    <section id="gbDirector" data-gb-screen="director" hidden>
+      <div class="gb-title"><h1>Codex Direktör</h1><button type="button" id="gbDirectorCheck">Bağlantıyı kontrol et</button></div>
+      <p id="gbDirectorStatus" class="gb-muted"></p>
+      <div class="gb-direct-grid">
+        <div class="gb-control-panel"><h2>Aktif maçlar</h2><div id="gbDirectorMatches" class="gb-list"></div></div>
+        <div class="gb-control-panel">
+          <form id="gbDirectorForm">
+            <label>Türkçe komut<textarea rows="4" maxlength="500" required name="command" placeholder="Sol robot koşsun, sağ robot geri sıyrılsın."></textarea></label>
+            <button type="submit" class="gb-primary">İşlem kuyruğuna ekle</button>
+          </form>
+          <div id="gbDirectorFeedback" class="gb-muted" role="status"></div>
+        </div>
+        <div class="gb-control-panel">
+          <h2>Model ve animasyon önizleme</h2>
+          <form id="gbPreviewForm">
+            <label>Model<select name="model" required></select></label>
+            <label>Animasyon<select name="animation"></select></label>
+            <button type="submit">Önizle</button>
+          </form>
+          <strong id="gbDirectorPreviewName"></strong>
+          <svg id="gbDirectorPreview" viewBox="-240 -290 480 570" role="img" aria-label="Model ve animasyon önizlemesi"></svg>
+        </div>
+      </div>
+    </section>
+    <section id="gbArena" data-gb-screen="arena" hidden aria-label="Robot arenası">
+      <div class="gb-arena-top">
+        <div id="gbHudLeft" class="gb-hud"></div>
+        <div class="gb-round"><span>GLOBOTS</span><strong id="gbArenaLabel">ARENA</strong></div>
+        <div id="gbHudRight" class="gb-hud"></div>
+      </div>
+      <div class="gb-stage">
+        <svg id="gbStage" viewBox="0 0 1120 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Karşılıklı iki robot">
+          <defs>
+            <linearGradient id="gb-stage-sky" x2="0" y2="1"><stop stop-color="#101a22"/><stop offset=".76" stop-color="#435560"/><stop offset="1" stop-color="#26333c"/></linearGradient>
+            <linearGradient id="gb-stage-deck" x2="0" y2="1"><stop stop-color="#46535b"/><stop offset=".16" stop-color="#29333a"/><stop offset="1" stop-color="#11191e"/></linearGradient>
+            <radialGradient id="gb-stage-light"><stop stop-color="#b8e0de" stop-opacity=".36"/><stop offset="1" stop-color="#b8e0de" stop-opacity="0"/></radialGradient>
+            <pattern id="gb-stage-stripe" width="35" height="20" patternTransform="skewX(-26)" patternUnits="userSpaceOnUse"><rect width="13" height="20" fill="#9e7241"/></pattern>
+          </defs>
+          <g id="gbCamera">
+            <rect x="-1000" y="-360" width="3120" height="1080" fill="url(#gb-stage-sky)"/>
+            <path d="M-1000 96h1000l72 42h976l72-42h1000v242H-1000Z" fill="#1b272f" stroke="#344650" stroke-width="5"/>
+            <path d="M-270 95v238m110-238v238m1440-238v238m110-238v238M-1000 234h1000m1120 0h1000" stroke="#2d414a" stroke-width="12"/>
+            <path d="M-285 181h119m35 0H0m1120 0h131m35 0h119" stroke="#779599" stroke-width="4"/>
+            <path d="M-90-30 182 72H940l250-102V61L967 191H152L-90 61Z" fill="#18252d" stroke="#697780" stroke-width="5"/>
+            <path d="M-100 118 145 201H975l220-83v179l-217 68H151L-100 295Z" fill="#263840" stroke="#53616a" stroke-width="3"/>
+            <path d="M61 132v196m122-195v222m110-218v214m136-213v212m123-213v211m122-213v213m136-213v214m111-218v223m121-224v199" stroke="#142127" stroke-width="19"/>
+            <path d="M-80 318h1280m-1280 22h1280" stroke="#68767d" stroke-width="4"/>
+            <path d="M506 125h109v205H506z" fill="#18262b" stroke="#617277" stroke-width="3"/>
+            <path d="M530 153h61v166h-61z" fill="#1c3137" stroke="#385358" stroke-width="2"/>
+            <text x="560" y="218" fill="#8ca5a5" text-anchor="middle" font-size="25" font-family="monospace" letter-spacing="4">GLO</text>
+            <path d="M43 78h185m93 22h160m159 0h160m92-22h185" stroke="#b2d4d9" stroke-width="4"/>
+            <ellipse cx="296" cy="170" rx="274" ry="212" fill="url(#gb-stage-light)"/>
+            <ellipse cx="829" cy="169" rx="294" ry="216" fill="url(#gb-stage-light)"/>
+            <path d="M-1000 357h3120v360H-1000z" fill="url(#gb-stage-deck)"/>
+            <path d="M-1000 365h3120v19h-3120z" fill="url(#gb-stage-stripe)" opacity=".75"/>
+            <path d="M-1000 430h3120m-3120 30h3120M277 389 40 550m430-161-82 161m265-161 95 161m103-161 240 161" stroke="#5a6970" stroke-width="1" opacity=".8"/>
+            <path d="M432 441h72m113 0h72m-180 20h102" stroke="#b0a285" stroke-width="3" opacity=".52"/>
+            <ellipse id="gbShadowLeft" cx="298" cy="425" rx="113" ry="14" fill="#04070a" opacity=".65"/>
+            <ellipse id="gbShadowRight" cx="822" cy="425" rx="113" ry="14" fill="#04070a" opacity=".65"/>
+            <g id="gbRigLeft"></g><g id="gbRigRight"></g><g id="gbFx"></g>
+          </g>
+        </svg>
+        <div id="gbResult" class="gb-result" hidden></div>
+      </div>
+      <footer class="gb-arena-bottom">
+        <span id="gbSceneLabel"></span><span id="gbRotateHint">Daha geniş görünüm için cihazı yatay çevir.</span>
+        <div><button type="button" id="gbReplay">Sahneyi oynat</button><button type="button" id="gbArenaCommand" hidden>Komut yaz</button><button type="button" id="gbArenaExit" hidden>Garaja dön</button></div>
+      </footer>
+      <div id="gbArenaDirect" class="gb-arena-direct" hidden>
+        <form id="gbArenaCommandForm">
+          <label>Türkçe komut<textarea name="command" rows="2" required maxlength="500"></textarea></label>
+          <div><button type="submit" class="gb-primary">İşlem kuyruğuna ekle</button><button type="button" id="gbFinishRequest">Bitişi kuyruğa al</button><button type="button" id="gbBackToStage">Arenaya dön</button></div>
+        </form>
+        <p id="gbArenaQueueState" class="gb-muted" role="status"></p>
+        <h2>Son uygulanan komutlar</h2>
+        <ol id="gbArenaCommandLog" class="gb-command-log"></ol>
+      </div>
+    </section>
+  </main>
+</dialog>
+
   <div id="modelPickerModal" class="model-picker-modal hidden" aria-hidden="true">
     <div class="model-picker-panel" role="dialog" aria-modal="true" aria-labelledby="modelPickerTitle">
       <div class="image-modal-top">
@@ -6437,7 +6689,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function renderGpPlayerMarket(renderListings = true) {
       if (gpMarketItemSelect) {
         const previous = gpMarketItemSelect.value;
-        const sellable = userInventory.filter(item => !gloMarketListed(item));
+        const sellable = userInventory.filter(item => gbAssetTransferable(item) && !gloMarketListed(item));
         gpMarketItemSelect.innerHTML = sellable.length
           ? `<option value="">Satılacak eşyayı seç...</option>` + sellable.map((item) => {
               const itemCurr = getItemCurrency(item);
@@ -6496,6 +6748,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const item = userInventory.find((entry) => entry.id === itemId);
       if (!item) return setGpMarketMsg("Seçtiğin eşya envanterinde bulunamadı. Envanter güncellendikten sonra tekrar dene.");
       if (gloMarketListed(item)) return setGpMarketMsg("Bu eşya zaten satışta.");
+      if (!gbAssetTransferable(item)) return setGpMarketMsg("Bu GloBots eşyası kullanımda. Satmadan önce garajda ayır.");
 
       if (!askAppConfirm(`“${item.title || "Eşya"}” ürününü ${formatPriceByCurrency(priceGp, listCurr)} fiyatla satışa koymak istiyor musun? Satıştayken eşya kullanılamaz ve takas edilemez.`)) return;
       if (gpMarketListBtn) { gpMarketListBtn.disabled = true; gpMarketListBtn.textContent = "İlan oluşturuluyor..."; }
@@ -6511,6 +6764,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const liveItem = itemSnap.data() || {};
           await gloCheckTradeReferences(tx,[liveItem.productId]);
           if (liveItem.ownerKey !== sellerKey) throw new Error("Bu eşyanın sahibi artık sen değilsin.");
+          if (!gbAssetTransferable(liveItem)) throw new Error("Bu GloBots eşyası kullanımda.");
           if (gloMarketListed(liveItem) || listingSnap.exists()) throw new Error("Bu eşya zaten satışta.");
           tx.update(inventoryRef, {
             marketListed: true,
@@ -6539,7 +6793,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       } catch (err) {
         setGpMarketMsg(err?.message || "İlan oluşturulamadı. Firebase izinlerini kontrol et.");
       } finally {
-        if (gpMarketListBtn) { gpMarketListBtn.textContent = "🛒 Satışa Koy"; gpMarketListBtn.disabled = !userInventory.some(entry => !gloMarketListed(entry)) || !currentUser || isAdmin; }
+        if (gpMarketListBtn) { gpMarketListBtn.textContent = "🛒 Satışa Koy"; gpMarketListBtn.disabled = !userInventory.some(entry => gbAssetTransferable(entry) && !gloMarketListed(entry)) || !currentUser || isAdmin; }
       }
     }
 
@@ -6607,6 +6861,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           if (!itemSnap.exists()) throw new Error("Satılacak eşya bulunamadı; ilan geçersiz.");
           const liveItem = itemSnap.data() || {};
           await gloCheckTradeReferences(tx,[liveItem.productId]);
+          if (!gbAssetTransferable(liveItem)) throw new Error("Bu GloBots eşyası kullanımda.");
           if (liveItem.ownerKey !== sellerKey || liveItem.marketListed !== true) throw new Error("Eşyanın sahibi veya satış durumu değişmiş. Liste yenilendiğinde tekrar dene.");
           const fieldName = liveCurr === "UP" ? "up" : "gp";
           const buyerBal = buyerBalanceSnap.exists() ? normalizeGpNumber(buyerBalanceSnap.data()?.[fieldName], 0) : 0;
@@ -6754,6 +7009,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function useInventoryItem(item) {
       if (!item) return;
+      if (item.globotsAsset) { setGpPanelOpen(false); return gbOpenPanel(item.globotsAsset.kind === "modules" ? "modules" : "garage"); }
       if (!(await checkUserQuotaOrBlock())) return;
       const modal = document.getElementById("itemUseModal");
       const titleEl = document.getElementById("itemUseTitle");
@@ -8785,6 +9041,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       accountDisplayName = ""; resetQuotaSession(); serverClockCache = null;
       gloReset();
       gloPrepareViews();
+      queueMicrotask(gbRestoreActive);
       userPill.textContent = isAdmin ? "Admin" : currentUser;
       updateAccountNameUI();
       if (!isAdmin) restoreSelectedModelForUser();
@@ -10059,6 +10316,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     plusBtn.addEventListener("click", openPlusPanel);
     gpBtn.addEventListener("click", openGpPanel);
     topInvBtn?.addEventListener("click", () => {
+      gbClosePanel();
       openGpPanel();
       setTimeout(() => {
         document.getElementById("invTradeSection")?.scrollIntoView({ behavior: "smooth" });
@@ -10396,6 +10654,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if(scope==='trade') return tradeRoomVisible;
       if(scope==='tradechat') return tradeRoomVisible && tradeChatOpen;
       if(scope==='co' || scope==='co-match') return co('coPanel').open && (scope==='co' ? !coMatchId : !!coMatchId);
+      if(scope==='globots') return gbIsOpen();
+      if(scope==='globots-profile') return gbIsOpen() && gbPage !== 'arena';
+      if(scope==='globots-director') return gbIsOpen() && gbPage === 'director';
+      if(gbIsOpen() && ['chat','store','market','inventory','tickets','trade','tradechat','prochat'].includes(scope)) return false;
       if(scope==='prochat') return !document.getElementById('proChatPanel')?.classList.contains('hidden');
       return true;
     }
@@ -10891,6 +11153,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return { id, clear:() => gloSessionSet(key, null) };
     }
     function gloReset(logout = false) {
+      gbResetUi();
       coReset();
       if (logout && currentUser) gloSessionSet(`gloV2_note_${gpDocId(currentUser)}`, null);
       gloViewGeneration++;
@@ -14101,8 +14364,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return row?.changes.get(index) ?? index <= (row?.initial || 0);
     }
     function gloMarketListed(item) { return !!item?.marketListed && !item.auctionRoomId; }
+    function gbAssetTransferable(item) { return !item?.globotsAsset || !item.globotsBusy && !item.globotsLoaded && !item.globotsMounted; }
     function gloTradeItemEligible(item, ownerKey) {
-      return !!item && item.ownerKey === ownerKey && !gloMarketListed(item) && item.tradable !== false && item.tradeable !== false;
+      return !!item && item.ownerKey === ownerKey && gbAssetTransferable(item) && !gloMarketListed(item) && item.tradable !== false && item.tradeable !== false;
     }
     function gloTradeItemPayload(item,id) {
       const price = Math.max(0,normalizeGpNumber(getItemSaleValue(item),0));
@@ -17802,7 +18066,61 @@ class Chess {
     }
 }
 
-return {Chess,DEFAULT_POSITION};
+    // This adapter uses the embedded chess.js 1.4.0 move generator and board mutator.
+    // Pseudo-legal moves preserve geometry, occupancy, turn, en passant and promotion.
+    class KingCaptureChess extends Chess {
+      _glockerMoves(square) {
+        if (this._kings[WHITE] === EMPTY || this._kings[BLACK] === EMPTY) return [];
+        const castleMask = BITS.KSIDE_CASTLE | BITS.QSIDE_CASTLE;
+        const moves = this._moves({legal:false,square}).filter(move => !(move.flags & castleMask));
+        const color = this.turn(), rank = color === WHITE ? "1" : "8", home = Ox88["e"+rank];
+        if (this._kings[color] !== home || square && Ox88[square] !== home) return moves;
+        // Same rook, rights and empty-path conditions as chess.js. Attacks are informational.
+        for (const [flag,rook,empty,to] of [
+          [BITS.KSIDE_CASTLE,"h",["f","g"],"g"],
+          [BITS.QSIDE_CASTLE,"a",["d","c","b"],"c"]
+        ]) {
+          const corner = this._board[Ox88[rook+rank]];
+          if (!(this._castling[color] & flag) || corner?.type !== ROOK || corner.color !== color) continue;
+          if (empty.every(file => !this._board[Ox88[file+rank]])) addMove(moves,color,home,Ox88[to+rank],KING,undefined,flag);
+        }
+        return moves;
+      }
+      _glockerMove(move) {
+        return {
+          color:move.color, piece:move.piece, from:algebraic(move.from), to:algebraic(move.to),
+          captured:move.captured, promotion:move.promotion,
+          isEnPassant:() => !!(move.flags & BITS.EP_CAPTURE),
+          isKingsideCastle:() => !!(move.flags & BITS.KSIDE_CASTLE),
+          isQueensideCastle:() => !!(move.flags & BITS.QSIDE_CASTLE)
+        };
+      }
+      moves({verbose = false,square} = {}) {
+        const moves = this._glockerMoves(square);
+        return verbose ? moves.map(move => this._glockerMove(move)) : moves.map(move => this._glockerNotation(move,moves));
+      }
+      _glockerNotation(move,available) {
+        if (move.flags & BITS.KSIDE_CASTLE) return "O-O";
+        if (move.flags & BITS.QSIDE_CASTLE) return "O-O-O";
+        const capture = !!(move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE));
+        const prefix = move.piece === PAWN ? (capture ? algebraic(move.from)[0] : "") :
+          move.piece.toUpperCase()+getDisambiguator(move,available);
+        return prefix+(capture ? "x" : "")+algebraic(move.to)+(move.promotion ? "="+move.promotion.toUpperCase() : "");
+      }
+      move({from,to,promotion}) {
+        const available = this._glockerMoves();
+        const selected = available.find(move => move.from === Ox88[from] && move.to === Ox88[to] && move.promotion === promotion);
+        if (!selected) throw Error("Geçersiz Glocker hamlesi.");
+        const played = this._glockerMove(selected);
+        played.san = this._glockerNotation(selected,available);
+        this._makeMove(selected);
+        if (played.captured === KING) this._kings[this.turn()] = EMPTY;
+        else if (this.isCheck()) played.san += "+";
+        return played;
+      }
+    }
+
+return {Chess,KingCaptureChess,DEFAULT_POSITION};
     })();
     const co = id => document.getElementById(id);
     const coIcon = "⬡";
@@ -17815,6 +18133,7 @@ return {Chess,DEFAULT_POSITION};
     const coGpIsNonRedeemable = false;
     const coLossPenalty = 500;
     const coTermsVersion = 2;
+    const coKingCaptureRules = 2;
     let coMatch = null, coMatchId = "", coMatchStop = null, coStopLists = [], coStopNotes = [], coRooms = new Map(), coNotes = {};
     let coBoardChoice = "", coPromotionMove = null, coAwaitingMove = null, coResultReviewed = false;
     let coAudioUrl = "", coBoardCache = null, coLastRendered = null;
@@ -17934,7 +18253,7 @@ return {Chess,DEFAULT_POSITION};
           tx.set(match,{
             whiteName:user,blackName:opponent.name,whiteKey:gpDocId(user),blackKey:opponent.id,
             players:{w:{id,name:chosen.name}},mode,termsVersion:coTermsVersion,lossPenalty:penalty,accepted:{w:true,b:false},
-            status:"pending",ply:0,history:{},turn:"w",theme:coBoardTheme(intent.id),createdAt:serverTimestamp()
+            status:"pending",rulesVersion:coKingCaptureRules,ply:0,history:{},turn:"w",theme:coBoardTheme(intent.id),createdAt:serverTimestamp()
           });
         });
       } catch (err) { if (!err.code) intent.clear(); throw err; }
@@ -17965,18 +18284,27 @@ return {Chess,DEFAULT_POSITION};
           coVerifyEntry(account.data());
           coVerifyEntry(inviter.data());
         }
-        tx.update(ref,{status:"active",players:{...data.players,b:{id:model,name:own.name}},accepted:{w:true,b:true},startedAt:serverTimestamp()});
+        tx.update(ref,{status:"active",rulesVersion:coRulesFor(data),players:{...data.players,b:{id:model,name:own.name}},accepted:{w:true,b:true},startedAt:serverTimestamp()});
       });
     }
 
     function coMoveTokens(match) {
       return Object.keys(match.history || {}).sort((a,b) => Number(a)-Number(b)).flatMap(key => match.history[key].match(/.{5}/g) || []);
     }
-    function coPositionKey(game) { return game.fen().split(" ").slice(0,4).join(" "); }
+    function coRulesFor(match) {
+      if (match.rulesVersion != null) return match.rulesVersion;
+      return ["active","pending"].includes(match.status) ? coKingCaptureRules : 1;
+    }
+    function coPositionKey(game) {
+      return game.fen({forceEnpassantSquare:game instanceof CoChess.KingCaptureChess}).split(" ").slice(0,4).join(" ");
+    }
     function coReplay(match,useCache = true) {
-      const key = `${match.id || coMatchId}:${match.ply}:${Object.values(match.history || {}).at(-1) || ""}`;
+      const rules = coRulesFor(match);
+      gloRequire(rules === 1 || rules === coKingCaptureRules,"Bu maçın kural sürümü desteklenmiyor.");
+      const key = `${match.id || coMatchId}:${rules}:${match.ply}:${Object.values(match.history || {}).at(-1) || ""}`;
       if (useCache && coBoardCache?.key === key) return coBoardCache;
-      const game = new CoChess.Chess(), positions = new Map();
+      const game = rules === coKingCaptureRules ? new CoChess.KingCaptureChess() : new CoChess.Chess();
+      const positions = new Map();
       const count = () => {
         const position = coPositionKey(game);
         const number = (positions.get(position) || 0)+1;
@@ -17991,17 +18319,22 @@ return {Chess,DEFAULT_POSITION};
         repeats = count();
       }
       gloRequire(history.length === match.ply,"Maçın hamle geçmişi doğrulanamadı.");
-      return {key,game,history,positions,repeats,halfMoves:Number(game.fen().split(" ")[4])};
+      return {key,rules,game,history,positions,repeats,halfMoves:Number(game.fen({forceEnpassantSquare:true}).split(" ")[4])};
     }
     function coDrawClaim(board) { return board.repeats >= 3 || board.halfMoves >= 100; }
     function coGameResult(board,move) {
       const game = board.game;
-      if (game.isCheckmate()) return {type:"win",winner:move.color,reason:"Şah mat"};
-      if (game.isStalemate()) return {type:"draw",reason:"Pat"};
-      if (game.isInsufficientMaterial()) return {type:"draw",reason:"Yetersiz taş"};
+      if (board.rules === coKingCaptureRules) {
+        if (move.captured === "k") return {type:"win",winner:move.color,reason:"Şah alındı"};
+        if (!game.moves({verbose:true}).length) return {type:"draw",reason:"Oynanabilir hamle yok"};
+      } else {
+        if (game.isCheckmate()) return {type:"win",winner:move.color,reason:"Şah mat"};
+        if (game.isStalemate()) return {type:"draw",reason:"Pat"};
+        if (game.isInsufficientMaterial()) return {type:"draw",reason:"Yetersiz taş"};
+      }
       const repeats = (board.positions.get(coPositionKey(game)) || 0)+1;
       if (repeats >= 5) return {type:"draw",reason:"Beş kez aynı konum"};
-      if (Number(game.fen().split(" ")[4]) >= 150) return {type:"draw",reason:"75 hamle kuralı"};
+      if (Number(game.fen({forceEnpassantSquare:true}).split(" ")[4]) >= 150) return {type:"draw",reason:"75 hamle kuralı"};
       return null;
     }
     function coEndMatch(tx,match,result) {
@@ -18009,17 +18342,16 @@ return {Chess,DEFAULT_POSITION};
         const loser = result.winner === "w" ? match.blackKey : match.whiteKey;
         tx.update(doc(db,"gpBalances",loser),{gp:increment(-coLossPenalty)});
       }
-      return {status:result.type === "cancelled" ? "cancelled" : "finished",result,finishedAt:serverTimestamp(),drawOffer:null};
+      return {status:result.type === "cancelled" ? "cancelled" : "finished",rulesVersion:coRulesFor(match),result,finishedAt:serverTimestamp(),drawOffer:null};
     }
-    async function coPlayMove(id,revision,attempt,thought,guard) {
+    async function coPlayMove(id,revision,attempt,guard) {
       gloRequire(isAdmin,"Hamleyi yalnızca maç operatörü uygulayabilir.");
       const ref = coMatchRef(id);
       const token = `${attempt.from}${attempt.to}${attempt.promotion || "-"}`;
-      const caption = String(thought || "").trim().slice(0,420);
       return runTransaction(db,async tx => {
         const match = (await tx.get(ref)).data();
         guard();
-        if (match?.ply === revision+1 && match.last?.token === token && match.last?.thought === caption) return false;
+        if (match?.ply === revision+1 && match.last?.token === token) return false;
         gloRequire(match?.status === "active" && match.ply === revision && match.accepted?.w && match.accepted?.b,"Maç değişti. Güncel tahtadan bir hamle seç.");
         const board = coReplay({...match,id},false);
         let move;
@@ -18028,10 +18360,10 @@ return {Chess,DEFAULT_POSITION};
         const result = coGameResult(board,move);
         const history = {...match.history}, page = String(Math.floor(revision/coPlyGroupSize));
         history[page] = (history[page] || "")+token;
-        const action = {token,from:move.from,to:move.to,san:move.san,color:move.color,thought:caption};
+        const action = {token,from:move.from,to:move.to,san:move.san,color:move.color};
         tx.update(ref,{
-          history,ply:revision+1,turn:board.game.turn(),last:action,
-          actions:{...gloObject(match.actions),[move.color]:action},drawOffer:null,...(result ? coEndMatch(tx,match,result) : {})
+          history,rulesVersion:board.rules,ply:revision+1,turn:board.game.turn(),last:action,
+          [`actions.${move.color}`]:action,drawOffer:null,...(result ? coEndMatch(tx,match,result) : {})
         });
         return true;
       });
@@ -18192,7 +18524,7 @@ return {Chess,DEFAULT_POSITION};
     }
     async function coCommitSquare(move) {
       if (!isAdmin || coMatch?.status !== "active" || coMoveOutstanding()) return;
-      const {id,ply} = coMatch, thought = co("coMoveThought").value;
+      const {id,ply} = coMatch;
       const user = currentUser, generation = gloViewGeneration;
       const guard = () => gloSessionGuard(user,generation,true);
       coBusy.add("move");
@@ -18200,7 +18532,7 @@ return {Chess,DEFAULT_POSITION};
       coMessage("");
       coRenderMatch();
       try {
-        await coPlayMove(id,ply,{from:move.from,to:move.to,...(move.promotion ? {promotion:move.promotion} : {})},thought,guard);
+        await coPlayMove(id,ply,{from:move.from,to:move.to,...(move.promotion ? {promotion:move.promotion} : {})},guard);
         guard();
         if (coMatch?.id === id && coMatch.ply === ply) coAwaitingMove = {id,ply};
       } catch (err) {
@@ -18253,8 +18585,19 @@ return {Chess,DEFAULT_POSITION};
       if (list.innerHTML !== content) list.innerHTML = content;
     }
     function coGamesKey(user = currentUser) { return `glo-co-match-${gpDocId(user)}`; }
-    function coSetRoomId(id) { gloSessionSet(coGamesKey(),id); }
-    function coCurrentRoomId() { return gloSessionGet(coGamesKey()) || ""; }
+    function coSetRoomId(id) {
+      const key = coGamesKey();
+      gloSessionSet(key,id);
+      try {
+        if (id) localStorage.setItem(key,id);
+        else localStorage.removeItem(key);
+      } catch {}
+    }
+    function coCurrentRoomId() {
+      const key = coGamesKey(), session = gloSessionGet(key);
+      if (session) return session;
+      try { return localStorage.getItem(key) || ""; } catch { return ""; }
+    }
     function coListenRooms() {
       const base = collection(db,coCollections.matches), user = currentUser, generation = gloViewGeneration, account = gpDocId(user);
       const filters = isAdmin
@@ -18326,7 +18669,6 @@ return {Chess,DEFAULT_POSITION};
       coBoardChoice = "";
       coPromotionMove = null;
       coAwaitingMove = null;
-      co("coMoveThought").value = "";
     }
     function coLeaveRoom(forget = true) {
       coMatchStop?.();
@@ -18438,12 +18780,14 @@ return {Chess,DEFAULT_POSITION};
       co("coHeading").textContent = coMatchId ? match?.mode === "coco" ? "CoCo" : "Glocker" : "Co";
       coToggle("coIntro",!coMatchId);
       coToggle("coPlayerHome",!coMatchId && !isAdmin);
-      coToggle("coBack",!!coMatchId);
+      const active = match?.status === "active";
+      coToggle("coBack",!!coMatchId && !active);
+      coToggle("coClose",!active);
       coToggle("coRooms",!coMatchId);
       coToggle("coMatch",open);
       if (!open) { co("coBoard").replaceChildren(); return; }
       const owner = coSide(match,currentUser), side = owner || "w";
-      const waiting = match.status === "pending", active = match.status === "active";
+      const waiting = match.status === "pending";
       const showTerms = waiting || !started;
       coToggle("coPending",showTerms);
       coToggle("coGame",started);
@@ -18460,7 +18804,6 @@ return {Chess,DEFAULT_POSITION};
         co(`co${suffix}Name`).textContent = coMemberLabel(match,color);
         co(`co${suffix}Color`).textContent = coLabels[color];
         co(`co${suffix}Card`).dataset.turn = String(active && turn === color);
-        co(`co${suffix}Thought`).textContent = match.actions?.[color]?.thought || "—";
         co(`co${suffix}Move`).textContent = match.actions?.[color]?.san || "—";
       }
       co("coTurn").textContent = active ? locked ? "Hamle kaydediliyor" : isAdmin ? "Hamle bekleniyor" : owner === turn ? "Sıra sende" : "Hamle bekleniyor" : "Karşılaşma tamamlandı";
@@ -18553,7 +18896,7 @@ return {Chess,DEFAULT_POSITION};
     function coInit() {
       co("coOpen").addEventListener("click",coOpenPanel);
       co("coAdminOpen").addEventListener("click",coOpenPanel);
-      co("coClose").addEventListener("click",coClosePanel);
+      co("coClose").addEventListener("click",() => { if (coMatch?.status !== "active") coClosePanel(); });
       co("coPanel").addEventListener("cancel",event => {
         event.preventDefault();
         if (coBoardChoice || coPromotionMove) coClearSquare(true);
@@ -18561,7 +18904,7 @@ return {Chess,DEFAULT_POSITION};
       });
       window.visualViewport?.addEventListener("resize",coSizeViewport);
       window.visualViewport?.addEventListener("scroll",coSizeViewport);
-      co("coBack").addEventListener("click",() => {coLeaveRoom();coMessage("");});
+      co("coBack").addEventListener("click",() => {if (coMatch?.status !== "active") { coLeaveRoom(); coMessage(""); }});
       co("coClearSquare").addEventListener("click",() => coClearSquare(true));
       co("coCancelPromotion").addEventListener("click",() => coClearSquare(true));
       co("coPromotionChoices").addEventListener("click",event => {
@@ -18737,10 +19080,1898 @@ return {Chess,DEFAULT_POSITION};
       });
     }
 
+
+const gbNamePattern = /^[a-zA-Z][a-zA-Z0-9_-]{0,35}$/;
+const gbPaintPattern = /^(?:#[\da-fA-F]{6}|none|metal|edge|armor|joint|eyes|glow|grid)$/;
+const gbPathPattern = /^[\d\s,.+\-eEMmLlHhVvCcSsQqTtAaZz]+$/;
+const gbSvgArity = {M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7,Z:0};
+const gbShapeTypes = {path:["d"],rect:["x","y","width","height","rx"],circle:["cx","cy","r"],ellipse:["cx","cy","rx","ry"],line:["x1","x2","y1","y2"],polygon:["points"],polyline:["points"]};
+const gbPositiveShapeFields = new Set(["width","height","r","rx","ry"]);
+const gbPoseLimits = {advance:350,lift:350};
+function gbJointName(value) {
+  gbAssert(typeof value === "string" && gbNamePattern.test(value) && !Object.hasOwn(Object.prototype,value),"Eklem adı geçersiz.");
+  return value;
+}
+function gbPathOK(value) {
+  if (!gbPathPattern.test(value) || !/^[Mm]/.test(value)) return false;
+  let command = "", count = 0, cursor = 0;
+  const complete = () => !command || !gbSvgArity[command] || count > 0 && count%gbSvgArity[command] === 0;
+  const tokens = /[MmLlHhVvCcSsQqTtAaZz]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+  for (const token of value.matchAll(tokens)) {
+    if (!/^[,\s]*$/.test(value.slice(cursor,token.index))) return false;
+    cursor = token.index+token[0].length;
+    const symbol = token[0].toUpperCase();
+    if (Object.hasOwn(gbSvgArity,symbol)) {
+      if (!complete()) return false;
+      command = symbol; count = 0;
+    } else {
+      if (!gbSvgArity[command]) return false;
+      if (command === "A" && (count%7 === 3 || count%7 === 4) && !["0","1"].includes(symbol)) return false;
+      count++;
+    }
+  }
+  return complete() && /^[,\s]*$/.test(value.slice(cursor));
+}
+function gbShape(row) {
+  gbAssert(row && Object.hasOwn(gbShapeTypes,row.type),"SVG şekli geçersiz.");
+  const allowed = gbShapeTypes[row.type], shape = {type:row.type};
+  for (const key of allowed) {
+    if (key === "d" || key === "points") {
+      const body = gbText(row[key],1800,"SVG yolu");
+      gbAssert((key === "d" ? gbPathOK(body) : /^[\d\s,.+\-]+$/.test(body)),"SVG yolu geçersiz.");
+      const coords = body.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || [];
+      gbAssert(coords.length >= 2 && (key !== "points" || coords.length >= 4 && coords.length%2 === 0) && coords.every(value=>Math.abs(Number(value)) <= 1800),"SVG koordinatı geçersiz.");
+      shape[key] = body;
+    } else if (row[key] != null) shape[key] = gbNum(row[key],gbPositiveShapeFields.has(key) ? 0 : -1000,1000,"SVG koordinatı");
+  }
+  for (const key of ["fill","stroke"]) {
+    if (row[key] == null) continue;
+    gbAssert(typeof row[key] === "string" && gbPaintPattern.test(row[key]),"SVG boya değeri geçersiz.");
+    shape[key] = row[key];
+  }
+  if (row.opacity != null) shape.opacity = gbNum(row.opacity,0,1,"Opaklık");
+  if (row.strokeWidth != null) shape.strokeWidth = gbNum(row.strokeWidth,0,25,"Çizgi kalınlığı");
+  return shape;
+}
+function gbGeometry(source) {
+  gbAssert(source && Array.isArray(source.nodes) && source.nodes.length >= 1 && source.nodes.length <= 24,"Geometri 1–24 eklem içermeli.");
+  const names = new Set();
+  let primitives = 0;
+  const nodes = source.nodes.map((node,index)=>{
+    const id = gbJointName(node.id);
+    gbAssert((gbJoints.includes(id) && !["root","body","lift","advance"].includes(id)) || id.startsWith("joint_"),"Özel eklem adları joint_ ile başlamalı.");
+    gbAssert(!names.has(id) && (node.parent == null || names.has(node.parent)),"Eklem tekrarlanıyor veya üst eklemi sıralamada önce gelmiyor.");
+    names.add(id);
+    const shapes = node.shapes || [];
+    gbAssert(Array.isArray(shapes) && shapes.length <= 48 && (primitives += shapes.length) <= 128,"Bir parça en fazla 128 SVG şekli içerebilir.");
+    return {id,parent:node.parent ?? null,x:gbNum(node.x ?? 0,-500,500,"Eklem X"),y:gbNum(node.y ?? 0,-500,500,"Eklem Y"),
+      angle:gbNum(node.angle ?? 0,-360,360,"Eklem açısı"),shapes:shapes.map(gbShape),...(index || node.detachable === true ? {detachable:node.detachable === true} : {})};
+  });
+  const result = {nodes};
+  if (source.anchor) result.anchor = {x:gbNum(source.anchor.x,-400,400,"Bağlantı X"),y:gbNum(source.anchor.y,-400,400,"Bağlantı Y")};
+  gbAssert(primitives > 0 && JSON.stringify(result).length < 72000,"Geometri boş veya belge için fazla büyük.");
+  return result;
+}
+function gbLook(data = {}) {
+  const look = {};
+  if (data.idle_pose != null) look.idlePose = gbPose(data.idle_pose);
+  if (data.idle_animation != null) look.idleAnimation = gbId(data.idle_animation);
+  if (data.proportions) {
+    look.proportions = {width:gbNum(data.proportions.width ?? 1,.45,1.55,"Genişlik"),height:gbNum(data.proportions.height ?? 1,.45,1.55,"Yükseklik")};
+  }
+  return look;
+}
+function gbEffects(data = {}) {
+  const out = {};
+  if (data.light != null) out.light = gbColor(data.light);
+  if (data.lightStrength != null) out.lightStrength = gbNum(data.lightStrength,0,1,"Işık yoğunluğu");
+  if (data.spark != null) out.spark = gbColor(data.spark);
+  if (data.aura != null) out.aura = gbColor(data.aura);
+  if (data.tint != null) out.tint = gbColor(data.tint);
+  return out;
+}
+function gbCustomModule(data) {
+  const out = {};
+  if (data.energy != null) out.energy = gbNum(data.energy,0,100,"Enerji maliyeti");
+  if (data.effect != null) out.effect = gbEffects(data.effect);
+  if (data.behavior != null) {
+    const power = data.behavior;
+    gbAssert(power && typeof power === "object","Modül davranışı geçersiz.");
+    out.behavior = {};
+    if (power.displace != null) out.behavior.displace = gbNum(power.displace,-85,120,"Modül hareketi");
+    if (power.shield != null) out.behavior.shield = gbNum(power.shield,0,40,"Modül kalkanı");
+    if (power.scale != null) out.behavior.scale = gbNum(power.scale,.65,1.55,"Modül dönüşümü");
+  }
+  return out;
+}
+function gbVisualFields(data = {}) {
+  const result = {};
+  for (const key of ["geometryRef","idleAnimation"]) if (data[key]) result[key] = gbId(data[key]);
+  if (data.idlePose) result.idlePose = gbPose(data.idlePose);
+  if (data.proportions) result.proportions = gbLook(data).proportions;
+  return result;
+}
+
+
+const gbSlots = Object.freeze({
+  head:"Kafa", torso:"Gövde", leftArm:"Sol kol", rightArm:"Sağ kol", leftLeg:"Sol bacak", rightLeg:"Sağ bacak",
+  battery:"Batarya", sensor:"Sensör", board:"Ana kart", chip:"Çip"
+});
+const gbPhysical = ["head","torso","leftArm","rightArm","leftLeg","rightLeg"];
+const gbJoints = ["root","body","neck","armF","armB","elbowF","elbowB","handF","handB","legF","legB","kneeF","kneeB","footF","footB","lift","advance"];
+const gbCollections = {
+  players:"globotsPlayers",robots:"globotsRobots",parts:"globotsParts",modules:"globotsModules",matches:"globotsMatches",
+  queue:"globotsMatchQueue",events:"globotsMatchEvents",animations:"globotsAnimations",models:"globotsModelLibrary",repairs:"globotsRepairRecords"
+};
+const gbPalette = ["#d44b33","#299bab","#516499","#ac8047","#6e6488","#64816c"];
+const gbShapes = ["standard","blade","heavy"];
+const gbAnchors = {
+  head:{x:5,y:-60,width:77,height:78},torso:{x:0,y:0,width:125,height:138},
+  leftArm:{x:-28,y:-23,width:59,height:151},rightArm:{x:29,y:-23,width:59,height:151},
+  leftLeg:{x:-24,y:84,width:61,height:148},rightLeg:{x:24,y:84,width:61,height:148},
+  battery:{x:-45,y:33,width:18,height:48},sensor:{x:-6,y:-115,width:23,height:14},
+  board:{x:9,y:31,width:38,height:38},chip:{x:17,y:28,width:23,height:22}
+};
+function gbAssert(condition,message) { if (!condition) throw new Error(message); }
+function gbNum(value,min,max,label) {
+  gbAssert(typeof value === "number" && Number.isFinite(value) && value >= min && value <= max,`${label} ${min}–${max} aralığında olmalı.`);
+  return value;
+}
+function gbText(value,max,label,required = true) {
+  const text = typeof value === "string" ? value.trim() : "";
+  gbAssert(text.length <= max && (!required || !!text),`${label} ${required ? "1–" : "en çok "}${max} karakter olabilir.`);
+  return text;
+}
+function gbId(value,label = "Kimlik") {
+  gbAssert(typeof value === "string" && /^[a-zA-Z0-9_%~.!*'()\-]{1,150}$/.test(value) && value !== "." && value !== "..",`${label} geçersiz.`);
+  return value;
+}
+function gbColor(value) {
+  gbAssert(typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value),"Renk #RRGGBB biçiminde olmalı.");
+  return value.toLowerCase();
+}
+const gbStarterParts = Object.fromEntries(Object.keys(gbSlots).flatMap(slot => gbShapes.map((shape,index) => {
+  const id = `${slot}-${shape}`;
+  return [id,{id,slot,shape,name:`${gbSlots[slot]} · ${["Atlas","Vektor","Titan"][index]}`,armor:index*9,mass:1+index*.23,
+    tint:gbPalette[index],anchor:gbAnchors[slot],free:index === 0,currency:"GP",price:index === 0 ? 0 : index === 1 ? 95 : 170}];
+})));
+const gbStarterModules = Object.fromEntries([
+  ["energy-cannon","Energy Cannon","beam",24,0,"powerPunch","GP",400],
+  ["titan-shield","Titan Shield","shield",0,28,"guard","GP",400],
+  ["jet-drive","Jet Drive","jet",8,11,"airKick","UP",5],
+  ["mechanical-claw","Mechanical Claw","claw",18,5,"lift","GP",325],
+  ["power-core","Power Core","core",16,12,"rise","GP",380],
+  ["shockwave","Shockwave","wave",22,4,"slam","UP",6],
+  ["defense-matrix","Defense Matrix","matrix",0,24,"dodge","GP",360]
+].map(([id,name,icon,damage,defense,animation,currency,price]) => [id,{id,name,icon,damage,defense,animation,currency,price,
+  description:damage ? "Arena sahnelerinde saldırı gücünü artırır." : "Arena sahnelerinde alınan darbeyi azaltır."}]));
+function gbPart(id,data) {
+  const slot = data.slot;
+  gbAssert(Object.hasOwn(gbSlots,slot),"Parça yuvası geçersiz.");
+  gbAssert(data.geometryRef || gbShapes.includes(data.shape),"Parça için özel geometri veya hazır görünüm gerekli.");
+  return {id:gbId(id),slot,name:gbText(data.name,54,"Parça adı"),shape:data.geometryRef ? "custom" : data.shape,tint:gbColor(data.tint || "#797f8c"),
+    armor:gbNum(data.armor ?? 0,0,45,"Zırh"),mass:gbNum(data.mass ?? 1,.5,2,"Kütle"),anchor:data.anchor || gbAnchors[slot],...gbProduct(data),...gbVisualFields(data)};
+}
+function gbProduct(data) {
+  const currency = data.currency || "GP";
+  gbAssert(currency === "GP" || currency === "UP","Para birimi GP veya UP olmalı.");
+  return {currency,price:Math.round(gbNum(data.price ?? 0,0,100000,"Fiyat"))};
+}
+function gbModule(id,data) {
+  const icon = data.icon || "core";
+  gbAssert(data.geometryRef || ["beam","shield","jet","claw","core","wave","matrix"].includes(icon),"Modül simgesi geçersiz.");
+  return {id:gbId(id),name:gbText(data.name,54,"Modül adı"),description:gbText(data.description,240,"Açıklama",false),icon,
+    damage:gbNum(data.damage ?? 0,0,50,"Saldırı"),defense:gbNum(data.defense ?? 0,0,55,"Savunma"),
+    animation:gbId(data.animation || "guard","Animasyon"),...gbProduct(data),...gbVisualFields(data),...gbCustomModule(data)};
+}
+function gbMountedModule(module,asset) {
+  const {id,name,icon,damage,defense,animation} = module;
+  return {id,name,icon,damage,defense,animation,...gbVisualFields(module),...gbCustomModule(module),...(asset ? {asset:gbId(asset)} : {})};
+}
+function gbPose(pose = {}) {
+  gbAssert(pose && !Array.isArray(pose) && typeof pose === "object","Poz nesne olmalı.");
+  gbAssert(Object.keys(pose).length <= 70,"Bir pozda en fazla 70 eklem olabilir.");
+  const result = {};
+  for (const [name,value] of Object.entries(pose)) {
+    gbJointName(name);
+    gbAssert(gbJoints.includes(name) || name.startsWith("joint_"),"Bilinmeyen eklem: "+name);
+    const range = gbPoseLimits[name] || 720;
+    result[name] = gbNum(value,-range,range,name);
+  }
+  return result;
+}
+function gbCamera(camera = {}) {
+  return {zoom:gbNum(camera.zoom ?? 1,.65,1.35,"Yakınlık"),shake:gbNum(camera.shake ?? 0,0,16,"Sarsıntı")};
+}
+function gbAnimation(id,data) {
+  gbAssert(Array.isArray(data.frames) && data.frames.length >= 2 && data.frames.length <= 40,"2–40 keyframe gerekli.");
+  let previous = -1;
+  const frames = data.frames.map(frame => {
+    const time = gbNum(frame.time,0,1,"Keyframe zamanı");
+    gbAssert(time > previous,"Keyframe zamanları artmalı.");
+    previous = time;
+    const ease = frame.ease || "smooth";
+    gbAssert(["linear","smooth","in","out"].includes(ease),"İvme geçersiz.");
+    return {time,ease,pose:gbPose(frame.pose),...(frame.camera ? {camera:gbCamera(frame.camera)} : {})};
+  });
+  gbAssert(frames[0].time === 0 && previous === 1,"İlk keyframe 0, son keyframe 1 olmalı.");
+  return {id:gbId(id),name:gbText(data.name,64,"Animasyon adı"),duration:gbNum(data.duration,100,12000,"Süre"),
+    frames,camera:gbCamera(data.camera),required:Array.isArray(data.required) ? data.required.filter(key => gbPhysical.includes(key)).slice(0,6) : []};
+}
+const gbClips = [
+  ["idle","Bekleme",1600,{}, {body:-2,neck:3,armF:3,armB:-3,lift:3}],
+  ["walk","Yürüme",850,{}, {legF:26,legB:-23,kneeB:22,armF:-18,armB:15,advance:38}],
+  ["run","Koşma",590,{}, {body:15,legF:48,legB:-37,kneeB:47,armF:-29,armB:27,lift:16,advance:85}],
+  ["sprint","Hızlı koşma",420,{body:10}, {body:23,legF:57,legB:-49,armF:-38,armB:40,lift:23,advance:136}],
+  ["punch","Yumruk",510,{body:-10,armF:25,elbowF:-80},{body:12,armF:-88,elbowF:-6,advance:47},["rightArm"]],
+  ["powerPunch","Güçlü yumruk",910,{body:-26,armF:78,elbowF:-74},{body:24,armF:-98,elbowF:3,advance:81},["rightArm"],8],
+  ["kick","Tekme",680,{legF:15,kneeF:70},{body:-13,legF:-91,kneeF:1,advance:29},["rightLeg"],4],
+  ["spinKick","Dönerek tekme",930,{body:-17,legF:14,kneeF:62},{root:350,legF:-86,kneeF:1,lift:27,advance:64},["rightLeg"],6],
+  ["airKick","Uçarak tekme",1070,{legF:20,legB:-35},{body:-15,legF:-100,legB:25,lift:110,advance:104},["rightLeg"],7],
+  ["flip","Takla",920,{legF:30,kneeF:75},{root:350,legF:-42,kneeF:90,lift:118,advance:71}],
+  ["backflip","Geri takla",960,{body:-20,kneeF:63},{root:-354,legF:-36,kneeF:85,lift:113,advance:-72}],
+  ["airTurn","Havada dönüş",900,{legF:27},{root:345,armF:-48,armB:47,lift:121,advance:25}],
+  ["dodge","Sıyrılma",520,{}, {body:-24,kneeF:57,kneeB:46,lift:-33,advance:-51}],
+  ["retreat","Geri çekilme",720,{}, {body:-14,legF:31,legB:-28,advance:-89}],
+  ["guard","Savunma",610,{}, {armF:-61,armB:-68,elbowF:-84,elbowB:-69,kneeF:18}],
+  ["fall","Düşme",820,{body:14},{root:78,lift:-119,armF:-53,legB:-31},[],7],
+  ["rise","Kalkma",1060,{root:73,lift:-113},{body:23,kneeF:86,legF:47}],
+  ["push","İtme",780,{body:-10,elbowF:-48},{body:16,armF:-75,armB:-81,advance:50},["rightArm"]],
+  ["lift","Rakibi kaldırma",1100,{body:23,armF:-45},{body:-17,armF:-137,armB:-118,lift:17},["rightArm"]],
+  ["slam","Yere çarpma",980,{armF:-148,armB:-151},{body:38,armF:-2,lift:-36,kneeF:23},["rightArm"],13],
+  ["stagger","Denge kaybı",670,{body:9},{body:-31,armF:-43,legF:-30,advance:-42}],
+  ["oneArm","Tek kol saldırısı",780,{armB:16,armF:33},{armB:-86,elbowB:-4,body:11,advance:33},["leftArm"]],
+  ["limp","Hasarlı yürüyüş",1090,{body:-10},{body:14,legF:10,legB:-27,kneeB:59,advance:38}],
+  ["collapse","Çöküş",1240,{body:-13},{root:85,lift:-104,kneeF:66,armF:-40},[],8]
+];
+const gbStarterAnimations = Object.fromEntries(gbClips.map(([id,name,duration,load,hit,required,shake]) => {
+  const end = id === "collapse" || id === "fall" ? hit : {};
+  const frames = [{time:0,pose:id === "rise" ? load : {}},{time:.26,pose:load,ease:"in"},
+    {time:.62,pose:hit,ease:"out"},{time:1,pose:end,...(shake ? {camera:{zoom:1,shake:0}} : {})}];
+  if (shake) frames[2].camera = {zoom:id === "slam" ? 1.06 : 1.025,shake};
+  return [id,gbAnimation(id,{name,duration,frames,required})];
+}));
+for (const [id,name,duration,contact,release] of [
+  ["pushed","İtilme",750,{body:-27,armF:43,armB:68,legF:34,kneeB:43,advance:-29},{}],
+  ["hoisted","Havaya kaldırılma",920,{root:-50,lift:128,legB:-39,kneeF:58,armB:-64},{lift:30,kneeF:20}],
+  ["slammed","Yere çarpılma",930,{root:34,lift:75,armB:-91,kneeF:57},{root:81,body:-7,armF:-40,lift:-105,kneeF:38}]
+]) {
+  gbStarterAnimations[id] = gbAnimation(id,{name,duration,frames:[{time:0,pose:{}},{time:.35,pose:contact,ease:"out"},{time:1,pose:release,ease:"in"}]});
+}
+function gbRobot(id,data,parts = gbStarterParts,{draft = false} = {}) {
+  const selected = {};
+  for (const slot of Object.keys(gbSlots)) {
+    const source = data.parts?.[slot];
+    const part = typeof source === "string" ? parts[source] : parts[source?.id];
+    if (draft && !source) continue;
+    gbAssert(part?.slot === slot,`${gbSlots[slot]} takılmalı.`);
+    selected[slot] = {id:part.id,slot,shape:part.shape,tint:part.tint,mass:part.mass,armor:part.armor,anchor:part.anchor || gbAnchors[slot],...gbVisualFields(part),
+      ...(source?.asset ? {asset:gbId(source.asset,"Parça envanteri")} : {})};
+  }
+  return {id:gbId(id),name:gbText(data.name,48,"Robot adı"),parts:selected,color:gbColor(data.color || gbPalette[0]),
+    eyes:gbColor(data.eyes || "#74faff"),scale:gbNum(data.scale ?? 1,.55,1.8,"Robot ölçeği"),...gbVisualFields(data)};
+}
+function gbDefaultRobot(id = "preview") {
+  return gbRobot(id,{name:"Atlas",color:gbPalette[0],parts:Object.fromEntries(Object.keys(gbSlots).map(slot => [slot,`${slot}-standard`]))});
+}
+const gbStarterModels = Object.fromEntries([
+  ["vektor-scout","Vektor Scout","blade",1,"#307f90","#a8faff",820,"GP"],
+  ["titan-foundry","Titan Foundry","heavy",1.55,"#ba543d","#ffc074",12,"UP"]
+].map(([id,name,shape,scale,color,eyes,price,currency]) => {
+  const parts = Object.fromEntries(Object.keys(gbSlots).map(slot => [slot,`${slot}-${shape}`]));
+  return [id,{...gbRobot(id,{name,parts,scale,color,eyes}),price,currency}];
+}));
+function gbHealth(health = {}) {
+  health ||= {};
+  return {hp:Math.max(0,Math.min(100,health.hp ?? 100)),battery:Math.max(0,Math.min(100,health.battery ?? 100)),
+    parts:Object.fromEntries(Object.keys(gbSlots).map(slot => [slot,{hp:Math.max(0,Math.min(100,health.parts?.[slot]?.hp ?? 100)),
+      detached:!!health.parts?.[slot]?.detached}])),...(health.segments ? {segments:health.segments} : {})};
+}
+function gbPerformance(health) {
+  const h = gbHealth(health);
+  const essential = ["head","torso","battery","sensor","board","chip"];
+  if (!h.hp || essential.some(slot => h.parts[slot].detached || !h.parts[slot].hp)) return 0;
+  const legs = ["leftLeg","rightLeg"].reduce((value,slot) => value+(h.parts[slot].detached ? 0 : h.parts[slot].hp),0)/200;
+  return (.18+.82*h.battery/100)*(.18+.82*legs);
+}
+function gbRepairQuote(robot,pricing=robot.repairPricing) {
+  const condition = gbHealth(robot.health);
+  const lines = [...Object.entries(condition.parts),...Object.entries(condition.segments || {})].filter(([,part])=>part.detached || part.hp < 100).map(([slot,part]) => {
+    const severity = part.detached ? "detached" : !part.hp ? "offline" : part.hp < 60 ? "heavy" : "light";
+    const defaults = part.detached ? 180 : Math.ceil((100-part.hp)*1.15);
+    return {slot,hp:part.hp,detached:part.detached,severity,fee:pricing?.parts?.[slot] ?? pricing?.[severity] ?? defaults};
+  });
+  const charge = condition.battery === 100 ? 0 : pricing?.battery ?? Math.ceil((100-condition.battery)*.3);
+  const body = condition.hp === 100 ? 0 : pricing?.body ?? Math.ceil((100-condition.hp)*.6);
+  return {currency:"GP",fee:lines.reduce((sum,line) => sum+line.fee,charge+body),lines,charge,body,health:condition};
+}
+function gbSample(clip,progress) {
+  const time = Math.max(0,Math.min(1,progress));
+  const last = clip.frames.findIndex(frame => frame.time >= time);
+  const end = clip.frames[Math.max(0,last)], start = clip.frames[Math.max(0,last-1)];
+  let t = end.time === start.time ? 0 : (time-start.time)/(end.time-start.time);
+  if (end.ease === "smooth") t = t*t*(3-2*t);
+  if (end.ease === "in") t *= t;
+  if (end.ease === "out") t = 1-(1-t)*(1-t);
+  const out = {};
+  for (const key of new Set([...Object.keys(start.pose),...Object.keys(end.pose)])) out[key] = (start.pose[key] || 0)*(1-t)+(end.pose[key] || 0)*t;
+  const a = start.camera || clip.camera, b = end.camera || clip.camera;
+  return {pose:out,camera:{zoom:a.zoom*(1-t)+b.zoom*t,shake:a.shake*(1-t)+b.shake*t}};
+}
+function gbTimeline(sequence,animations) {
+  gbAssert(Array.isArray(sequence) && sequence.length >= 1 && sequence.length <= 16,"Sahne çok fazla animasyon içeriyor.");
+  let cursor = 0;
+  const tracks = sequence.map(step => {
+    gbAssert(["left","right"].includes(step.side),"Robot tarafı left veya right olmalı.");
+    const clip = animations[step.animation];
+    gbAssert(clip,"Animasyon bulunamadı.");
+    const at = step.at == null ? cursor : gbNum(step.at,0,25000,"Başlangıç");
+    const rate = gbNum(step.rate ?? 1,.35,2.5,"Oynatma hızı");
+    const duration = Math.ceil(clip.duration/rate);
+    cursor = Math.max(cursor,at+duration);
+    const position = step.fromX == null ? {} : {fromX:gbNum(step.fromX,-125,210,"Robot konumu"),toX:gbNum(step.toX,-125,210,"Robot konumu")};
+    return {side:step.side,at,duration,clip,...position};
+  });
+  gbAssert(cursor <= 30000,"Bir sahne en fazla 30 saniye olabilir.");
+  return {duration:cursor,tracks};
+}
+
+
+function gbLongClip(id,input) {
+  const frames = input.frames;
+  gbAssert(Array.isArray(frames) && frames.length >= 2 && frames.length <= 2800,"Animasyon 2–2800 keyframe içermeli.");
+  const duration = gbNum(input.duration,100,600000,"Animasyon süresi (ms)");
+  let previous = -1;
+  const validated = frames.map(frame=>{
+    const time = gbNum(frame.time,0,1,"Keyframe zamanı"), ease = frame.ease || "smooth";
+    gbAssert(time > previous && ["linear","smooth","in","out"].includes(ease),"Keyframe sırası veya geçiş eğrisi geçersiz.");
+    previous = time;
+    return {time,ease,pose:gbPose(frame.pose),...(frame.camera ? {camera:gbCamera(frame.camera)} : {}),...(frame.effect ? {effect:gbEffects(frame.effect)} : {})};
+  });
+  gbAssert(validated[0].time === 0 && previous === 1,"İlk keyframe 0, son keyframe 1 olmalı.");
+  const {name,camera,required} = gbAnimation(id,{...input,duration:100,frames:[{time:0,pose:{}},{time:1,pose:{}}]});
+  const segments = [];
+  let group = [validated[0]], length = JSON.stringify(validated[0]).length;
+  for (const frame of validated.slice(1)) {
+    const size = JSON.stringify(frame).length;
+    if (group.length >= 48 || length + size > 28500) {
+      segments.push(group);
+      group = [group.at(-1)];
+      length = JSON.stringify(group[0]).length;
+    }
+    group.push(frame);
+    length += size;
+  }
+  segments.push(group);
+  gbAssert(segments.length <= 140,"Animasyon parçalara ayrıldığında veri sınırını aştı.");
+  return {id:gbId(id),name,duration,camera,required,segments,first:validated[0].pose,last:validated.at(-1).pose};
+}
+function gbMixMotion(clip,progress) {
+  const sampled = gbSample(clip,progress);
+  const index = clip.frames.findIndex(frame=>frame.time >= progress);
+  const frame = clip.frames[Math.max(index,0)];
+  const previous = clip.frames[Math.max(index-1,0)];
+  const active = previous.effect || frame.effect;
+  return {...sampled,effect:active || null};
+}
+function gbClipRef(clip) {
+  const head = {id:clip.id,name:clip.name,duration:clip.duration,required:clip.required,camera:clip.camera,
+    first:clip.first ?? clip.frames[0].pose,last:clip.last ?? clip.frames.at(-1).pose};
+  return clip.chunks ? {...head,chunks:clip.chunks} : {...head,frames:clip.frames};
+}
+function gbProgram(steps,clips,initial,prepareMotion) {
+  gbAssert(Array.isArray(steps) && steps.length >= 1 && steps.length <= 100,"Bir sahne 1–100 komut içermeli.");
+  const tracks = [], state = structuredClone(initial), palette = {};
+  let duration = 0;
+  for (const step of steps) {
+    const side = step.side;
+    gbAssert(side === "left" || side === "right","Sahne tarafı geçersiz.");
+    const animation = gbId(step.animation || "idle"), clip = clips[animation];
+    gbAssert(clip,"Animasyon bulunamadı.");
+    const at = gbNum(step.at ?? duration,0,600000,"Başlangıç (ms)");
+    const motion = prepareMotion(state[side],clip,step);
+    const speed = gbNum(motion.rate,.1,4,"Oynatma hızı"), length = Math.ceil(clip.duration/speed);
+    const previous = tracks.findLast(track=>track.side === side);
+    gbAssert(!previous || at >= previous.at+previous.duration,"Aynı robotun hareketleri çakışıyor.");
+    const toX = gbNum(motion.x,-125,210,"Hedef konum");
+    tracks.push({side,animation,at,duration:length,fromX:state[side].x || 0,toX,fromPose:state[side].pose || {},effect:step.effect ? gbEffects(step.effect) : null,
+      fromBattery:state[side].health.battery,toBattery:motion.health?.battery ?? state[side].health.battery,
+      ...(motion.scale !== state[side].scale ? {fromScale:state[side].scale,toScale:motion.scale} : {})});
+    palette[animation] ||= gbClipRef(clip);
+    state[side] = {...state[side],...motion,pose:palette[animation].last,x:toX};
+    duration = Math.max(duration,at+length);
+  }
+  gbAssert(duration <= 600000,"Bir sahne en fazla on dakika sürebilir.");
+  const baseline = Object.fromEntries(Object.entries(initial).map(([side,robot])=>[side,{pose:robot.pose || {},x:robot.x || 0,scale:robot.scale}]));
+  return {program:{duration,tracks,clips:palette,baseline},final:state};
+}
+
+    const gbEl = id => document.getElementById(id);
+    const gbEsc = value => escapeHtml(String(value ?? ""));
+    const gbUid = () => doc(collection(gbDb,gbCollections.robots)).id;
+    let gbSvgSerial = 0;
+    function gbMetalColor(color,target,amount) {
+      return `#${[1,3,5].map(at => {
+        const source = parseInt(color.slice(at,at+2),16), dest = parseInt(target.slice(at,at+2),16);
+        return Math.round(source+(dest-source)*amount).toString(16).padStart(2,"0");
+      }).join("")}`;
+    }
+    function gbSvgDefs(id,color) {
+      return `<defs>
+        <linearGradient id="${id}-metal" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eef3f2"/><stop offset=".2" stop-color="#aebbbf"/><stop offset=".52" stop-color="#536570"/><stop offset=".77" stop-color="#29353f"/><stop offset="1" stop-color="#829197"/></linearGradient>
+        <linearGradient id="${id}-edge" x2=".05" y2="1"><stop stop-color="#83979d"/><stop offset=".4" stop-color="#394851"/><stop offset="1" stop-color="#111920"/></linearGradient>
+        <linearGradient id="${id}-paint" x2="55%" y2="100%"><stop stop-color="${gbMetalColor(color,"#eef4f2",.68)}"/><stop offset=".21" stop-color="${gbMetalColor(color,"#eef4f2",.21)}"/><stop offset=".56" stop-color="${color}"/><stop offset="1" stop-color="${gbMetalColor(color,"#0c1920",.66)}"/></linearGradient>
+        <radialGradient id="${id}-joint"><stop stop-color="#6b808a"/><stop offset=".27" stop-color="#303e4a"/><stop offset=".5" stop-color="#141b22"/><stop offset=".72" stop-color="#8f9a9e"/><stop offset="1" stop-color="#151b22"/></radialGradient>
+        <radialGradient id="${id}-shadow"><stop stop-color="#000" stop-opacity=".82"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <pattern id="${id}-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 0l5 5M-2 3l4 4m1-9 4 4" stroke="#a6bcc3" stroke-opacity=".34" stroke-width=".65"/></pattern>
+        <filter id="${id}-glow" x="-150%" y="-250%" width="400%" height="600%"><feGaussianBlur stdDeviation="3" result="soft"/><feMerge><feMergeNode in="soft"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>`;
+    }
+    function gbBolt(x,y) {
+      return `<g transform="translate(${x} ${y})" stroke-width="1"><circle r="4" fill="#18252b" stroke="#bbc5c6"/><path d="M-2 0h4M0-2v4" stroke="#556a73"/></g>`;
+    }
+    function gbVent(x,y,width=26) {
+      return `<path d="M${x} ${y}h${width}m-${width} 5h${width}m-${width} 5h${width}" fill="none" stroke="#12191e" stroke-width="3" stroke-linecap="round"/>`;
+    }
+    function gbShapeMarkup(shape,paint) {
+      if (!Object.hasOwn(gbShapeTypes,shape.type)) return "";
+      const attrs = gbShapeTypes[shape.type].map(key=>shape[key] == null ? "" : ` ${key}="${gbEsc(shape[key])}"`).join("");
+      const colors = ["fill","stroke"].filter(key=>shape[key]).map(key=>` ${key}="${gbEsc(paint[shape[key]] || shape[key])}"`).join("");
+      return `<${shape.type}${attrs}${colors}${shape.opacity == null ? "" : ` opacity="${Number(shape.opacity)}"`}${shape.strokeWidth == null ? "" : ` stroke-width="${Number(shape.strokeWidth)}"`}${shape.fill === "eyes" || shape.fill === "glow" ? ` class="gb-eyes" filter="${paint.filter}"` : ""}/>`;
+    }
+    function gbCustomPiece(part,slot,paint,attachments=[],base={x:0,y:0}) {
+      const row = gbAssetCache.get(`gbMedia2:models:${part?.geometryRef}`);
+      if (!row?.geometry) return "";
+      let geometry;
+      try { geometry = gbGeometry(row.geometry); } catch { return ""; }
+      const anchor = geometry.anchor || part.anchor || gbAnchors[slot] || {x:-30,y:0};
+      const root = geometry.nodes.find(node=>node.parent === null);
+      const joint = node => {
+        const transform = `translate(${node.x} ${node.y}) rotate(${node.angle})`;
+        const segmented = node.detachable && slot !== "module" ? ` data-segment="${slot}.${node.id}"` : "";
+        const mounted = node === root ? attachments.map(({value,slot,fallback})=>gbCustomPiece(value,slot,paint,[],{x:anchor.x+node.x,y:anchor.y+node.y}) || fallback || "").join("") : "";
+        return `<g data-joint="${node.id}" data-rest="${node.angle}" data-x="${node.x}" data-y="${node.y}"${segmented} transform="${transform}">
+          ${node.shapes.map(shape=>gbShapeMarkup(shape,paint)).join("")}${geometry.nodes.filter(child=>child.parent === node.id).map(joint).join("")}${mounted}</g>`;
+      };
+      const partLabel = slot === "module" ? "" : `data-part="${slot}"`;
+      return `<g ${partLabel} transform="translate(${anchor.x-base.x} ${anchor.y-base.y})">${geometry.nodes.filter(node=>node.parent === null).map(joint).join("")}
+        <path class="gb-scratch" d="m-9 4 15 12m-17-2 11 8m4-15 9 7" fill="none" stroke="#e7e6db" stroke-width="1.8" opacity="0"/></g>`;
+    }
+    function gbAssembly(robot) {
+      const id = `gb-rig-${++gbSvgSerial}`;
+      const color = /^#[0-9a-f]{6}$/i.test(robot.color) ? robot.color : "#858e8e";
+      const eyes = /^#[0-9a-f]{6}$/i.test(robot.eyes) ? robot.eyes : "#74faff";
+      const metal = `url(#${id}-metal)`, edge = `url(#${id}-edge)`, paint = `url(#${id}-paint)`, joint = `url(#${id}-joint)`;
+      const inks = {metal,edge,armor:paint,joint,eyes,glow:eyes,grid:`url(#${id}-grid)`,filter:`url(#${id}-glow)`};
+      const custom = Object.fromEntries(Object.entries(robot.parts).filter(([,value])=>value.geometryRef).map(([slot,value])=>[slot,gbCustomPiece(value,slot,inks)]));
+      const part = (slot,body) => {
+        if (!robot.parts[slot] || custom[slot]) return "";
+        const {shape,tint} = robot.parts[slot];
+        const accent = /^#[0-9a-f]{6}$/i.test(tint) ? gbMetalColor(tint,"#fbfbf5",.35) : eyes;
+        return `<g data-part="${slot}">${body(shape,accent)}<path class="gb-scratch" d="m-7 10 13 9m-15 0 11 9m4-14 6 6" fill="none" stroke="#e7e6db" stroke-width="1.9" opacity="0"/></g>`;
+      };
+      const pivot = (name,x,y,body) => `<g data-joint="${name}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">${body}</g>`;
+      const jointAt = (slot,name,body) => pivot(name,gbAnchors[slot].x,gbAnchors[slot].y,body);
+      const bearing = (x,y,r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${joint}" stroke="#11191f" stroke-width="2"/>`;
+      const sensor = part("sensor",(style,accent) => `<path d="M-16-47v-9l5-${style === "blade" ? "14" : "7"}h12l3 6-5 8Z" fill="#5b6e7a"/><path d="M-8-58h7" stroke="${accent}" stroke-width="2"/>`);
+      const internals = {
+        battery:part("battery",(style,accent) => `<rect x="-54" y="5" width="${style === "heavy" ? 23 : 18}" height="48" rx="5" fill="${edge}"/><path d="M-49 13v29m5-29v29" stroke="${accent}" stroke-width="2"/>`),
+        board:part("board",(style,accent) => `<path d="m-4 18 22-8 16 9-4 18-19 8-17-9Z" fill="#10252a" stroke="#82967b"/><path d="m0 25 19-7m-16 13 20-8m-18 13 17-7" stroke="${accent}"/>`),
+        chip:part("chip",(style,accent) => `<path d="m9 19 14-5 6 9-3 10-12 3-7-8Z" fill="#121b26" stroke="${accent}"/><path class="gb-eyes" d="m13 24 11-4-2 7-7 3Z" fill="${eyes}"/>`),
+        module:robot.module ? gbRigModule(robot.module.icon,metal,edge,eyes) : ""
+      };
+      const carried = Object.entries(internals).map(([slot,fallback])=>({slot,value:slot === "module" ? robot.module : robot.parts[slot],fallback}));
+      if (custom.head) custom.head = gbCustomPiece(robot.parts.head,"head",inks,[{slot:"sensor",value:robot.parts.sensor,fallback:sensor}]);
+      if (custom.torso) custom.torso = gbCustomPiece(robot.parts.torso,"torso",inks,carried);
+      const arm = (slot,front) => {
+        const name = front ? "F" : "B";
+        return jointAt(slot,"arm"+name,part(slot,(shape,accent) => `
+          <path d="M-28-11-14-29 11-29 30-10 24 14 14 26 12 52-15 52-21 17Z" fill="${edge}"/>
+          <path d="M-25-13-12-24 ${shape === "heavy" ? "23-25 33-9" : shape === "blade" ? "25-30 23-4" : "17-23 28-10"} 21 12-15 18Z" fill="${paint}"/>
+          <path d="M-10 19h20l7 20-10 11h-14l-9-12Z" fill="${metal}"/><path d="m-13 6 25-7" stroke="${accent}" stroke-width="2.4"/>${gbBolt(-16,-10)}${gbBolt(18,-8)}${bearing(0,54,15)}
+          ${pivot("elbow"+name,0,54,`<path d="m-16 1 27-2 13 13-4 32-12 8-25-7-2-27Z" fill="${edge}"/>
+          <path d="m-14 5 25-2 8 10-2 22-9 8-19-4-4-18Z" fill="${metal}"/><path d="M-12 13 14 9l4 10-8 10-22-1Z" fill="${paint}"/>
+          ${gbBolt(-5,35)}${pivot("hand"+name,0,43,`<path d="m-10 0 14-3 14 6 6 14-10 8-16-3-13-10Z" fill="${edge}"/><path d="m-6 5 14-3 11 4 2 6-15-1-10 3Z" fill="${metal}"/><path d="m4 10-4 9m11-9-4 11m11-10-5 9" stroke="#0d151c" stroke-width="2"/>`)}`)}`));
+      };
+      const leg = (slot,front) => {
+        const name = front ? "F" : "B";
+        return jointAt(slot,"leg"+name,part(slot,(shape,accent) => `
+          ${bearing(0,0,18)}<path d="m-19 5 29-11 18 19-8 35L6 62l-30-6-1-24Z" fill="${edge}"/>
+          <path d="m-19 10 26-11 15 13-4 25-12 13-24-4-4-19Z" fill="${paint}"/><path d="m-16 34 31-9-3 16-9 8-17-3Z" fill="${metal}"/>${gbBolt(12,17)}${bearing(0,61,16)}
+          ${pivot("knee"+name,0,61,`
+            <path d="m-15 0 26-2 ${shape === "heavy" ? "20 17-15 36" : shape === "blade" ? "17 13-12 44" : "16 16-11 37"}L7 55-19 52-23 33Z" fill="${edge}"/>
+            <path d="m-17 19 10-12 27 6-3 22-9 13-25-4Z" fill="${metal}"/><path d="m-14 18 25-4 9 7-9 14-25 2Z" fill="${paint}"/><path d="m-9 27 17-8" stroke="${accent}" stroke-width="2.4"/>${gbVent(-10,38,14)}
+            ${pivot("foot"+name,-1,53,`<path d="m-17 0 25-4L28 5l12 12v10h-59l-6-8Z" fill="${edge}"/><path d="m-16 1 23-3 21 9 8 9h-54Z" fill="${metal}"/><path d="M-24 20h64v7h-58Z" fill="#111920"/><path d="M24 13h10m-17 0h4" stroke="#303e46" stroke-width="2"/>`)}`) }
+        `));
+      };
+      const head = jointAt("head","neck",part("head",(shape,accent) => `
+        <path d="M-19 12-18-10h26l8 17-7 14h-22Z" fill="${joint}"/>
+        <path d="M-30 4-33-27-17-49 ${shape === "blade" ? "20-51 44-27" : shape === "heavy" ? "28-44 42-26" : "21-46 38-27"} 37-1 23 14-10 16Z" fill="${edge}"/>
+        <path d="m-27-28 12-19 32-1 16 17-15 7-39 5Z" fill="${paint}"/><path d="m-20-31 8-10 19-1" fill="none" stroke="${accent}" stroke-width="1.5"/>
+        <path d="m-8-20 44-11 4 10-6 20-20 7-23-11Z" fill="${metal}"/>
+        <path d="m4-19 34-8-1 11-30 8Z" fill="#101922"/>
+        <path class="gb-eyes" d="m10-18 23-6-2 5-20 6Z" fill="${eyes}" filter="url(#${id}-glow)"/>
+        <path d="m1-4 28 2-7 9-18-2Z" fill="#172129"/>${bearing(-19,-12,10)}${gbBolt(-19,-12)}
+        ${gbCustomPiece(robot.parts.sensor,"sensor",inks,[],gbAnchors.head) || sensor}
+      `));
+      const torso = part("torso",shape => `
+        <path d="m-47-21 25-24 46-5 39 23 7 39-20 41-14 30-56 7-32-26-10-49Z" fill="${edge}"/>
+        <path d="m-45-22 22-22 39-1 ${shape === "heavy" ? "41 19 10 26" : shape === "blade" ? "42 9 6 30" : "40 24 7 25"}-21 24-34 8-43-17Z" fill="${paint}"/>
+        <path d="m-43 13 20-9 29 8 31-11 17 14-18 32-19 8-47-7-17-19Z" fill="${metal}"/>
+        <path d="m-39 46 25-4 51 10-8 17-14 16-34-3-19-11Z" fill="${edge}"/>
+        <path d="m-13 57 42 7-7 11-36-1-11-7Z" fill="${metal}"/>${gbVent(-33,21,25)}${gbBolt(-29,-20)}${gbBolt(46,19)}${gbBolt(20,75)}
+        ${carried.map(({value,slot,fallback})=>gbCustomPiece(value,slot,inks) || fallback).join("")}
+      `);
+      const upperCustom = ["leftArm","torso","head","rightArm"].map(slot=>custom[slot]||"").join("");
+      return `${gbSvgDefs(id,color)}<g class="gb-rig" fill="none" stroke="#151d24" stroke-width="2.2" stroke-linejoin="round">
+        <g data-rig-root>${pivot("root",0,230,`<g transform="translate(0 -230)">${custom.leftLeg || leg("leftLeg",false)}${pivot("body",0,0,`${arm("leftArm",false)}${torso}${head}`)}${custom.rightLeg || leg("rightLeg",true)}${pivot("bodyFront",0,0,`${arm("rightArm",true)}${upperCustom}`)}</g>`)}</g>
+      </g>`;
+    }
+    function gbRigModule(icon,metal,edge,light) {
+      const designs = {
+        beam:'M-65-50h25l18 15v13h-27l-19-14Z',shield:'M-65-45l19-11 17 8 1 22-18 19-18-13Z',
+        jet:'M-68-34l7-17h19l13 12-8 30h-15l-10-11Z',claw:'M-64-39l6-19 8 5-3 10 9 3 5-13 9 7-4 17-15 13-14-10Z',
+        core:'M-60-48l17-6 14 12-2 22-13 12-18-15Z',wave:'M-67-36l13-16 17 2 9 12-7 20-17 6-14-11Z',
+        matrix:'M-64-47h27l8 12-4 21h-26l-8-14Z'
+      };
+      return `<g><path d="${designs[icon] || designs.core}" fill="${edge}"/><path d="m-59-42 16-5 8 8-4 12-17 3-5-8Z" fill="${metal}"/><path d="m-56-34 17-5m-13 10 10-3" stroke="${light}" stroke-width="2.6"/>${gbBolt(-46,-19)}</g>`;
+    }
+    function gbPoseRig(root,pose = {},health,scale=1,proportions={}) {
+      if (!root) return;
+      const physical = gbHealth(health);
+      const rig = root.querySelector("[data-rig-root]");
+      const sx = scale*(proportions.width || 1), sy = scale*(proportions.height || 1);
+      rig?.setAttribute("transform",`translate(${pose.advance || 0} ${230*(1-sy)-(pose.lift || 0)}) scale(${sx} ${sy})`);
+      for (const element of root.querySelectorAll("[data-joint]")) {
+        const name = element.dataset.joint === "bodyFront" ? "body" : element.dataset.joint;
+        element.setAttribute("transform",`translate(${element.dataset.x} ${element.dataset.y}) rotate(${Number(element.dataset.rest || 0)+(pose[name] || 0)})`);
+      }
+      for (const element of root.querySelectorAll("[data-segment]")) {
+        const state = physical.segments?.[element.dataset.segment];
+        element.style.display = state?.detached ? "none" : "";
+        element.style.opacity = state?.hp === 0 ? ".35" : "";
+      }
+      for (const element of root.querySelectorAll("[data-part]")) {
+        const state = physical.parts[element.dataset.part];
+        element.style.display = state.detached ? "none" : "";
+        element.classList.toggle("gb-damaged",state.hp < 65);
+        element.classList.toggle("gb-offline-part",state.hp === 0);
+      }
+    }
+    function gbPreviewSvg(robot,health) {
+      return `<svg viewBox="-145 -187 290 445" role="img" aria-label="${gbEsc(robot.name)}">${gbAssembly(robot)}<ellipse cx="0" cy="236" rx="83" ry="11" fill="#070a0c" opacity=".56"/></svg>`;
+    }
+
+    const gbFirebaseConfig = {
+      apiKey:"AIzaSyDC7DO4sSzO4jcSBlSKDuqfze8r0DUDc1c",authDomain:"globots-22e48.firebaseapp.com",projectId:"globots-22e48",
+      messagingSenderId:"222339580160",appId:"1:222339580160:web:c130cde197871fcc46b3e5"
+    };
+    const globotsGameApp = initializeApp(gbFirebaseConfig,"globotsGameApp");
+    const gbDb = getFirestore(globotsGameApp);
+    const gbRef = (kind,id) => doc(gbDb,gbCollections[kind],gbId(id));
+    const gbCollection = kind => collection(gbDb,gbCollections[kind]);
+    const gbPlayerRef = user => gbRef("players",gpDocId(user));
+    const gbToken = id => doc(db,"gpInventory",gbId(id));
+    const gbRobotToken = id => `gbRobot_${id}`;
+    const gbQueueRef = () => gbRef("queue","main");
+    const gbLive = ref => getDocFromServer(ref);
+    const gbSession = () => {
+      const user = currentUser, generation = gloViewGeneration;
+      gloRequire(user,"Önce hesabına giriş yap.");
+      return {user,key:gpDocId(user),guard:()=>gloSessionGuard(user,generation)};
+    };
+    const gbState = {parts:{...gbStarterParts},modules:{...gbStarterModules},animations:{...gbStarterAnimations},models:{...gbStarterModels},tokens:[],robotRows:new Map(),profile:null};
+    let gbCatalogueAt = 0, gbCatalogueTask = null, gbTokenTask = null;
+    function gbPermission(error) {
+      if (error?.code === "permission-denied") return "GloBots için Firestore erişim izni gerekli. Proje yöneticisine bildir.";
+      if (error?.code === "unavailable") return "Bağlantı kesildi. Bağlantı geldiğinde yeniden deneyebilirsin.";
+      return error?.message || "İşlem tamamlanamadı.";
+    }
+    async function gbLoadCatalog(force = false) {
+      if (!force && gbCatalogueAt && Date.now()-gbCatalogueAt < 180000) return;
+      if (gbCatalogueTask) return gbCatalogueTask;
+      gbCatalogueTask = Promise.all(["parts","modules","animations","models"].map(async kind => {
+        const snapshot = await getDocs(query(gbCollection(kind),orderBy("name")));
+        return [kind,Object.fromEntries(snapshot.docs.map(row => [row.id,{...row.data(),id:row.id}]))];
+      })).then(entries => {
+        const base = {parts:gbStarterParts,modules:gbStarterModules,animations:gbStarterAnimations,models:gbStarterModels};
+        for (const [kind,items] of entries) gbState[kind] = {...base[kind],...items};
+        gbCatalogueAt = Date.now();
+      }).finally(() => {gbCatalogueTask = null;});
+      return gbCatalogueTask;
+    }
+    const gbAssetCache = new Map(), gbAssetRequests = new Map();
+    function gbMedia(kind,id) {
+      const key = `gbMedia2:${kind}:${id}`;
+      if (gbAssetCache.has(key)) return Promise.resolve(gbAssetCache.get(key));
+      if (gbAssetRequests.has(key)) return gbAssetRequests.get(key);
+      let cached;
+      try { cached = JSON.parse(localStorage.getItem(key)); } catch {}
+      if (cached) { gbRememberMedia(key,cached); return Promise.resolve(cached); }
+      const task = getDoc(gbRef(kind,id)).then(snap=>{
+        const data = snap.data();
+        gbAssert(data,"Sahne veya geometri kaydı bulunamadı.");
+        gbRememberMedia(key,data);
+        if (kind === "models") try { localStorage.setItem(key,JSON.stringify(data)); } catch {}
+        return data;
+      }).finally(()=>gbAssetRequests.delete(key));
+      gbAssetRequests.set(key,task);
+      return task;
+    }
+    function gbRememberMedia(key,data) {
+      gbAssetCache.set(key,data);
+      if (gbAssetCache.size > 140) gbAssetCache.delete(gbAssetCache.keys().next().value);
+    }
+    function gbGeometryRefs(robot) {
+      return [...new Set([...Object.values(robot.parts || {}),robot.module].map(part=>part?.geometryRef).filter(Boolean))];
+    }
+    async function gbPrepareGeometry(robot) {
+      if (robot.idleAnimation && !gbState.animations[robot.idleAnimation]) {
+        const clip = await getDoc(gbRef("animations",robot.idleAnimation));
+        if (clip.exists()) gbState.animations[robot.idleAnimation] = clip.data();
+      }
+      await Promise.all(gbGeometryRefs(robot).map(id=>gbMedia("models",id)));
+    }
+    async function gbLoadTokens() {
+      if (gbTokenTask) return gbTokenTask;
+      const session = gbSession();
+      const task = getDocs(query(collection(db,"gpInventory"),where("ownerKey","==",normalizeKey(session.user)))).then(snapshot => {
+        session.guard();
+        gbState.tokens = snapshot.docs.map(row => ({...row.data(),id:row.id})).filter(row => row.globotsAsset);
+        return gbState.tokens;
+      }).finally(() => {if (gbTokenTask === task) gbTokenTask = null;});
+      gbTokenTask = task;
+      return task;
+    }
+    function gbInventoryPayload(user,title,asset) {
+      return {owner:user,ownerKey:normalizeKey(user),title,productId:"",isInventoryItem:true,consumeOnUse:false,actionType:"text",
+        actionValue:"GloBots envanterinde kullanılabilir.",imageDataUrl:"",currency:asset.currency || "GP",priceGp:asset.price || 0,
+        globotsAsset:asset,acquiredAt:serverTimestamp(),acquiredAtClient:Date.now()};
+    }
+    function gbOwnedToken(token,user) {
+      return token?.ownerKey === normalizeKey(user) && !!token.globotsAsset && !gloMarketListed(token);
+    }
+    function gbOwnedGear(token,user,kind,id) {
+      return gbOwnedToken(token,user) && token.globotsAsset.kind === kind && token.globotsAsset.id === id;
+    }
+    async function gbBuyAsset(kind,id) {
+      const session = gbSession();
+      const known = kind === "robots" ? gbState.models[id] : gbState[kind]?.[id];
+      gbAssert(known && !known.free,"Bu ürün satışta değil.");
+      const source = kind === "robots" ? "models" : kind;
+      const product = await gbLive(gbRef(source,id));
+      session.guard();
+      const builtin = ({parts:gbStarterParts,modules:gbStarterModules,robots:gbStarterModels})[kind]?.[id];
+      const item = product.data() || builtin;
+      gbAssert(item && !item.free && item.price === known.price && item.currency === known.currency,"Fiyat değişti. Kataloğu yenile.");
+      const price = gbNum(item.price,1,100000,"Fiyat"), currency = item.currency === "UP" ? "UP" : "GP";
+      if (!askAppConfirm(`${item.name} · ${formatPriceByCurrency(price,currency)}. Satın al?`)) return;
+      const intent = gloIntent(session.user,"globots-buy",`${kind}/${id}/${price}/${currency}`);
+      const itemId = kind === "robots" ? gbRobotToken(intent.id) : `gbAsset_${intent.id}`;
+      const balance = gloBalanceRef(session.user);
+      let included = {};
+      if (kind === "robots") {
+        const parts = Object.fromEntries(Object.entries(item.parts).map(([slot,part]) => [slot,typeof part === "string" ? part : part.id]));
+        const robot = gbRobot(intent.id,{...item,parts},gbState.parts);
+        const ref = gbRef("robots",intent.id);
+        included = await runTransaction(gbDb,async tx => {
+          const old = await tx.get(ref);
+          session.guard();
+          if (!old.exists()) tx.set(ref,{...robot,health:gbHealth(),ownerKey:session.key,version:1,createdAt:serverTimestamp()});
+          return Object.fromEntries(Object.entries(old.data()?.parts || robot.parts).map(([slot,part]) => [slot,part.id]));
+        });
+      }
+      await runTransaction(db,async tx => {
+        const [existing,wallet] = await Promise.all([tx.get(gbToken(itemId)),tx.get(balance)]);
+        session.guard();
+        if (existing.exists()) return;
+        const key = currency.toLowerCase(), amount = gloWallet(wallet.data(),key);
+        gbAssert(amount >= price,`Yetersiz ${currency}.`);
+        gloWriteBalance(tx,balance,session.user,{[key]:amount-price});
+        const token = gbInventoryPayload(session.user,item.name,{kind,id:kind === "robots" ? intent.id : id,price,currency});
+        tx.set(gbToken(itemId),kind === "robots" ? {...token,globotsIncluded:included} : token);
+      });
+      intent.clear();
+      return gbLoadTokens();
+    }
+    async function gbWriteRobot(data,robotId,module,expectedVersion) {
+      const session = gbSession();
+      const intent = robotId ? null : gloIntent(session.user,"globots-build",gbText(data.name,48,"Robot adı"));
+      const id = robotId || intent.id, ref = gbRef("robots",id), tokenRef = gbToken(gbRobotToken(id));
+      const robot = gbRobot(id,data,gbState.parts);
+      if (module) robot.module = gbMountedModule(module,module.asset);
+      const attached = [...Object.values(robot.parts).filter(part => part.asset).map(part => ({kind:"parts",...part})),
+        ...(robot.module ? [{...robot.module,kind:"modules"}] : [])];
+      const original = await gbLive(ref);
+      session.guard();
+      gbAssert(!original.data()?.matchId && !original.data()?.queueFor,"Maçtaki veya sıradaki robot değiştirilemez.");
+      const originalVersion = original.data()?.buildVersion || 0;
+      const signature = JSON.stringify(robot);
+      const legacy = await runTransaction(db,async tx => {
+        const seen = await tx.get(tokenRef), existing = seen.data();
+        const oldBuild = existing?.globotsBuild;
+        if (robotId || seen.exists()) {
+          gbAssert(gbOwnedGear(existing,session.user,"robots",id),"Robot başka bir oyuncuya ait veya satışta.");
+          const resuming = existing.globotsBusy === oldBuild?.hold && oldBuild?.signature === signature;
+          gbAssert(!existing.globotsBusy || resuming,"Robot kullanımda. Garajı yenileyip yeniden dene.");
+        }
+        session.guard();
+        if (oldBuild?.signature === signature) return oldBuild;
+        gbAssert(originalVersion >= (oldBuild?.version || 0) && (expectedVersion == null || originalVersion === expectedVersion),"Robot bu sırada değişti. Garajdan robotu tekrar aç.");
+        const oldAssets = oldBuild?.assets || [];
+        const touched = [...new Set([...oldAssets,...attached.map(item => item.asset)])];
+        const snapshots = await Promise.all(touched.map(asset => tx.get(gbToken(asset))));
+        session.guard();
+        const assets = new Map(snapshots.map(snapshot => [snapshot.id,snapshot.data()]));
+        for (const item of attached) {
+          const current = assets.get(item.asset);
+          gbAssert(gbOwnedGear(current,session.user,item.kind,item.id) && (!current.globotsMounted || current.globotsMounted === id),"Parça veya modül başka bir robota takılı ya da satışta.");
+        }
+        for (const [slot,selected] of Object.entries(robot.parts)) {
+          gbAssert(gbState.parts[selected.id].free || selected.asset || existing?.globotsIncluded?.[slot] === selected.id,"Önce seçtiğin parçayı edin.");
+        }
+        const available = attached.map(item => item.asset);
+        for (const asset of touched) {
+          const item = assets.get(asset), next = available.includes(asset) ? id : null;
+          if (item && item.globotsMounted !== next && (next || item.globotsMounted === id)) tx.update(gbToken(asset),{globotsMounted:next});
+        }
+        const version = Math.max(originalVersion,oldBuild?.version || 0)+1;
+        const hold = `build_${id}_${version}`;
+        const build = {version,signature,assets:available,hold};
+        const changed = {title:robot.name,globotsLoaded:available.length > 0,globotsBuild:build,globotsBusy:hold};
+        if (existing) tx.update(tokenRef,changed);
+        else tx.set(tokenRef,{...gbInventoryPayload(session.user,robot.name,{kind:"robots",id}),...changed});
+        return build;
+      });
+      await runTransaction(gbDb,async tx => {
+        const live = await tx.get(ref), row = live.data();
+        session.guard();
+        if ((row?.buildVersion || 0) >= legacy.version) return;
+        gbAssert(!row?.matchId && !row?.queueFor,"Robot bir karşılaşmaya girdi.");
+        const health = gbHealth(row?.health);
+        const payload = {...robot,module:robot.module || null,health,ownerKey:session.key,buildVersion:legacy.version,version:(row?.version || 0)+1,updatedAt:serverTimestamp()};
+        if (live.exists()) tx.update(ref,payload);
+        else tx.set(ref,{...payload,createdAt:serverTimestamp()});
+      });
+      if (legacy.hold) await gbReleaseToken(session,id,legacy.hold);
+      intent?.clear();
+      return id;
+    }
+    async function gbReadRobots(tokens = gbState.tokens) {
+      const session = gbSession();
+      const refs = tokens.filter(item => item.globotsAsset.kind === "robots");
+      const rows = await Promise.all(refs.map(async token => {
+        const snap = await gbLive(gbRef("robots",token.globotsAsset.id));
+        session.guard();
+        let data = snap.data();
+        if (data && token.globotsBuild && (data.buildVersion || 0) < token.globotsBuild.version) {
+          const intended = JSON.parse(token.globotsBuild.signature);
+          const repair = await runTransaction(gbDb,async tx => {
+            const current = (await tx.get(snap.ref)).data();
+            session.guard();
+            if (current?.matchId || current?.queueFor || (current?.buildVersion || 0) >= token.globotsBuild.version) return current;
+            const next = {...intended,module:intended.module || null,buildVersion:token.globotsBuild.version,version:(current?.version || 0)+1,
+              health:gbHealth(current?.health),ownerKey:session.key};
+            tx.set(snap.ref,{...next,updatedAt:serverTimestamp()},{merge:true});
+            return next;
+          });
+          data = {...data,...repair};
+        } else if (!data && token.globotsBuild?.signature) {
+          const intended = JSON.parse(token.globotsBuild.signature);
+          data = await runTransaction(gbDb,async tx => {
+            const now = await tx.get(snap.ref);
+            session.guard();
+            if (now.exists()) return now.data();
+            const next = {...intended,module:intended.module || null,health:gbHealth(),buildVersion:token.globotsBuild.version,version:1,ownerKey:session.key};
+            tx.set(snap.ref,{...next,createdAt:serverTimestamp()});
+            return next;
+          });
+        }
+        const build = token.globotsBuild;
+        if (build?.hold && token.globotsBusy === build.hold && data?.buildVersion >= build.version) {
+          await gbReleaseToken(session,token.globotsAsset.id,build.hold);
+          token.globotsBusy = null;
+        }
+        if (data) await gbPrepareGeometry(data);
+        return [token.globotsAsset.id,data ? {...data,id:token.globotsAsset.id,token} : null];
+      }));
+      return new Map(rows.filter(([,data]) => data));
+    }
+    async function gbReserveToken(session,id,busy) {
+      const ref = gbToken(gbRobotToken(id));
+      await runTransaction(db,async tx => {
+        const live = (await tx.get(ref)).data();
+        session.guard();
+        gbAssert(gbOwnedGear(live,session.user,"robots",id),"Robot artık kullanılamıyor.");
+        gbAssert(!live.globotsBusy || live.globotsBusy === busy,"Robot başka bir işlemde kullanılıyor.");
+        if (live.globotsBusy !== busy) tx.update(ref,{globotsBusy:busy});
+      });
+    }
+    async function gbReleaseToken(session,id,busy) {
+      const ref = gbToken(gbRobotToken(id));
+      return runTransaction(db,async tx => {
+        const live = (await tx.get(ref)).data();
+        session.guard();
+        if (gbOwnedGear(live,session.user,"robots",id) && live.globotsBusy === busy) tx.update(ref,{globotsBusy:null});
+      });
+    }
+    function gbBattleRobot(robot) {
+      return {id:robot.id,name:robot.name,parts:robot.parts,color:robot.color,eyes:robot.eyes,scale:robot.scale,...gbVisualFields(robot),
+        module:robot.module || null,health:gbHealth(robot.health),pose:robot.idlePose || {},x:0};
+    }
+    async function gbJoinQueue(robotId) {
+      const session = gbSession(), profile = gbPlayerRef(session.user), robot = gbRef("robots",robotId);
+      if (gbState.profile?.matchId) return {matchId:gbState.profile.matchId};
+      const intent = gloIntent(session.user,"globots-queue",robotId);
+      const hold = `queue_${intent.id}`, match = gbRef("matches",intent.id);
+      await gbReserveToken(session,robotId,hold);
+      try {
+        const result = await runTransaction(gbDb,async tx => {
+          const [own,q,model] = await Promise.all([tx.get(profile),tx.get(gbQueueRef()),tx.get(robot)]);
+          session.guard();
+          const active = own.data(), waiting = q.data(), data = model.data(), now = Date.now();
+          if (active?.matchId) return {matchId:active.matchId,reused:true};
+          if (active?.queued && active.queued.hold !== hold) throw Error("Zaten bir robot sırada.");
+          gbAssert(data && !data.matchId && (!data.queueFor || data.queueFor === session.key),"Robot başka bir maçta.");
+          gbAssert(gbPerformance(data.health) > 0,"Robot onarılmadan karşılaşamaz.");
+          if (waiting?.key === session.key && waiting.hold === hold && waiting.expiresAt > now) return {queued:true};
+          const rivalProfile = waiting && waiting.key !== session.key ? gbRef("players",waiting.key) : null;
+          const rivalRobot = rivalProfile ? gbRef("robots",waiting.robotId) : null;
+          const [other,otherRobot] = rivalProfile ? await Promise.all([tx.get(rivalProfile),tx.get(rivalRobot)]) : [];
+          session.guard();
+          const rival = other?.data(), target = otherRobot?.data();
+          if (waiting?.expiresAt > now && rival && !rival.matchId && rival.queued?.hold === waiting.hold && target &&
+            target.queueFor === waiting.key && gbPerformance(target.health) > 0) {
+            const player = {key:session.key,name:session.user,robotId,hold};
+            const opponent = {key:waiting.key,name:waiting.name,robotId:waiting.robotId,hold:waiting.hold};
+            tx.set(match,{id:match.id,players:{left:opponent,right:player},memberKeys:[waiting.key,session.key],status:"active",
+              robots:{left:gbBattleRobot(target),right:gbBattleRobot(data)},revision:0,createdAt:serverTimestamp(),startedAtClient:now});
+            tx.set(profile,{matchId:match.id,queued:null},{merge:true});
+            tx.update(rivalProfile,{matchId:match.id,queued:null});
+            tx.update(robot,{matchId:match.id,queueFor:null,ownerKey:session.key});
+            tx.update(rivalRobot,{matchId:match.id,queueFor:null,ownerKey:waiting.key});
+            tx.delete(gbQueueRef());
+            return {matchId:match.id};
+          }
+          if (rival && !rival.matchId && rival.queued?.hold === waiting.hold) {
+            tx.update(rivalProfile,{queued:null,release:{robotId:waiting.robotId,hold:waiting.hold}});
+            if (target?.queueFor === waiting.key) tx.update(rivalRobot,{queueFor:null});
+          }
+          const entry = {key:session.key,name:session.user,robotId,hold,expiresAt:now+600000};
+          tx.set(gbQueueRef(),entry);
+          tx.set(profile,{queued:entry,release:null},{merge:true});
+          tx.update(robot,{queueFor:session.key,ownerKey:session.key});
+          return {queued:true};
+        });
+        if (result.reused) {
+          const open = (await gbLive(gbRef("matches",result.matchId))).data();
+          if (!Object.values(open?.players || {}).some(player => player.key === session.key && player.hold === hold)) await gbReleaseToken(session,robotId,hold);
+        }
+        return result;
+      } catch (err) {
+        // An unknown commit can be resolved from the player's document on their next visit.
+        if (!err.code || err.code === "permission-denied") await gbReleaseToken(session,robotId,hold).catch(()=>{});
+        throw err;
+      }
+    }
+    async function gbCancelQueue() {
+      const session = gbSession(), ref = gbPlayerRef(session.user);
+      const entry = await runTransaction(gbDb,async tx => {
+        const [profile,queue] = await Promise.all([tx.get(ref),tx.get(gbQueueRef())]);
+        const state = profile.data(), selected = state?.queued;
+        session.guard();
+        if (!selected || state.matchId) return null;
+        const robot = gbRef("robots",selected.robotId), model = (await tx.get(robot)).data();
+        session.guard();
+        if (queue.data()?.hold === selected.hold) tx.delete(gbQueueRef());
+        if (model?.queueFor === session.key) tx.update(robot,{queueFor:null});
+        tx.update(ref,{queued:null,release:{robotId:selected.robotId,hold:selected.hold}});
+        return selected;
+      });
+      if (entry) await gbReleaseToken(session,entry.robotId,entry.hold);
+    }
+    async function gbReconcileHold(profile) {
+      const session = gbSession(), release = profile?.release;
+      if (release) {
+        const token = (await gbLive(gbToken(gbRobotToken(release.robotId)))).data();
+        if (token?.globotsBusy === release.hold) await gbReleaseToken(session,release.robotId,release.hold);
+      }
+    }
+    async function gbRepairRobot(id) {
+      const session = gbSession(), robotRef = gbRef("robots",id), tokenRef = gbToken(gbRobotToken(id));
+      const source = await gbLive(robotRef), robot = source.data();
+      gbAssert(robot && !robot.matchId && !robot.queueFor,"Maç bitmeden robot onarılamaz.");
+      const quote = gbRepairQuote(robot);
+      if (!quote.fee) {
+        const ownership = (await gbLive(tokenRef)).data(), hold = ownership?.globotsBusy;
+        if (hold?.startsWith("repair_")) {
+          const completed = (await gbLive(gbRef("repairs",hold))).data();
+          if (completed?.status === "complete" && completed.ownerKey === session.key) await gbReleaseToken(session,id,hold);
+        }
+        return "Robot tam durumda.";
+      }
+      if (!askAppConfirm(`${robot.name} onarılsın mı? ${formatGp(quote.fee)}`)) return "Onarım iptal edildi.";
+      const recordId = `repair_${id}_${robot.version || 0}`, record = gbRef("repairs",recordId);
+      await gbReserveToken(session,id,recordId);
+      try {
+        await runTransaction(gbDb,async tx => {
+          const [current,draft] = await Promise.all([tx.get(robotRef),tx.get(record)]);
+          session.guard();
+          gbAssert(current.data()?.version === robot.version && !current.data()?.matchId,"Robot değişti; fiyatı yeniden hesapla.");
+          if (!draft.exists()) tx.set(record,{robotId:id,ownerKey:session.key,fee:quote.fee,version:robot.version,status:"pending",createdAt:serverTimestamp()});
+        });
+        await runTransaction(db,async tx => {
+          const receipt = doc(db,"gpOrders",recordId), wallet = gloBalanceRef(session.user);
+          const [done,balance,owned] = await Promise.all([tx.get(receipt),tx.get(wallet),tx.get(tokenRef)]);
+          session.guard();
+          if (done.exists()) { gbAssert(done.data()?.username === session.user && done.data()?.priceGp === quote.fee,"Onarım makbuzu başka hesaba ait."); return; }
+          gbAssert(gbOwnedGear(owned.data(),session.user,"robots",id) && owned.data().globotsBusy === recordId,"Robotun onarım kilidi değişti.");
+          const gp = gloWallet(balance.data(),"gp");
+          gbAssert(gp >= quote.fee,"GP bakiyesi onarım için yetersiz.");
+          gloWriteBalance(tx,wallet,session.user,{gp:gp-quote.fee});
+          tx.set(receipt,{username:session.user,productId:id,productTitle:`GloBots onarımı · ${robot.name}`,currency:"GP",priceGp:quote.fee,createdAt:serverTimestamp(),createdAtClient:Date.now()});
+        });
+        await runTransaction(gbDb,async tx => {
+          const [current,repair] = await Promise.all([tx.get(robotRef),tx.get(record)]);
+          session.guard();
+          if (repair.data()?.status === "complete") return;
+          gbAssert(repair.data()?.ownerKey === session.key && current.data()?.version === robot.version,"Onarım kaydı değişti.");
+          tx.update(robotRef,{health:gbHealth(),repairPricing:null,version:robot.version+1,updatedAt:serverTimestamp()});
+          tx.update(record,{status:"complete",completedAt:serverTimestamp()});
+        });
+        await gbReleaseToken(session,id,recordId);
+        return "Robot onarıldı.";
+      } catch (error) {
+        if (!error.code || error.code === "permission-denied") {
+          const receipt = await gbLive(doc(db,"gpOrders",recordId)).catch(()=>null);
+          if (receipt && !receipt.exists()) await gbReleaseToken(session,id,recordId).catch(()=>{});
+        }
+        throw error;
+      }
+    }
+
+    let gbMatch = null, gbStopMatch = null, gbMatchId = "", gbStageRevision = -1, gbAnimationFrame = 0;
+    let gbRigKeys = {}, gbDebris = new Map(), gbFullscreenEntered = false, gbResultTimer = 0;
+    let gbStageResize, gbIdleArena = 0;
+    let gbRigBounds = {};
+    const gbShortParts = {head:"Kaf",torso:"Göv",leftArm:"SK",rightArm:"SaK",leftLeg:"SB",rightLeg:"SaB",battery:"Bat",sensor:"Sen",board:"Kart",chip:"Çip"};
+    function gbPerspective() {
+      return gbMatch?.players?.right?.key === gpDocId(currentUser) ? {left:"right",right:"left"} : {left:"left",right:"right"};
+    }
+    function gbMeters(robot) {
+      const health = gbHealth(robot.health);
+      return `<div class="gb-hud-bar"><div class="gb-meter"><label>Sağlık <span>${Math.round(health.hp)}%</span></label><meter aria-label="Sağlık" min="0" max="100" value="${health.hp}"></meter></div><div class="gb-meter gb-battery"><label>Batarya <span>${Math.round(health.battery)}%</span></label><meter aria-label="Batarya" min="0" max="100" value="${health.battery}"></meter></div></div>`;
+    }
+    function gbHud(side,robot) {
+      const target = gbEl(side === "left" ? "gbHudLeft" : "gbHudRight"), health = gbHealth(robot.health);
+      target.innerHTML = `<h2>${gbEsc(robot.name)}</h2>${gbMeters(robot)}<div class="gb-damage">${Object.entries(health.parts).map(([slot,state]) =>
+        `<span data-hit="${state.hp < 100}" data-off="${state.detached || state.hp === 0}" title="${gbSlots[slot]} · ${state.detached ? "Ayrıldı" : `%${Math.round(state.hp)}`}">${gbShortParts[slot]}</span>`
+      ).join("")}</div>`;
+    }
+    function gbStageRigs() {
+      const visible = gbPerspective();
+      for (const [position,side] of Object.entries(visible)) {
+        const robot = gbMatch.robots[side], node = gbEl(position === "left" ? "gbRigLeft" : "gbRigRight");
+        const missing = gbGeometryRefs(robot).filter(id=>!gbAssetCache.has(`gbMedia2:models:${id}`));
+        const key = JSON.stringify([position,robot.parts,robot.color,robot.eyes,robot.module,missing]);
+        if (gbRigKeys[position] !== key) {
+          node.innerHTML = gbAssembly(robot);
+          const parts = node.querySelector(".gb-rig");
+          if (parts) {
+            const {x,y,width,height} = parts.getBBox();
+            gbRigBounds[position] = {x,y,width,height};
+          }
+          gbRigKeys[position] = key;
+          if (missing.length) {
+            const matchId = gbMatchId;
+            void gbPrepareGeometry(robot).then(()=>{
+              if (matchId === gbMatchId && gbMatch) { gbStageRigs(); if (!gbV2Playback) gbFrame(); }
+            }).catch(error=>gbStatus(gbPermission(error),true));
+          }
+        }
+        gbHud(position,robot);
+      }
+    }
+    function gbFrame(poses = {},camera = {zoom:1,shake:0},elapsed = 0,positions = {},scales = {},batteries = {}) {
+      if (!gbMatch) return;
+      const visible = gbPerspective();
+      const largest = Math.max(...Object.entries(gbMatch.robots).map(([side,bot])=>(scales[side] ?? bot.scale)*Math.max(bot.proportions?.height || 1,bot.proportions?.width || 1)));
+      const tallestJump = Math.max(0,...Object.values(poses).map(pose => pose.lift || 0));
+      const fit = Math.min(1,1.22/Math.max(1,largest));
+      const edges = gbEl("gbStage").viewBox.baseVal;
+      const boundsZoom = Object.entries(visible).map(([position,side])=>{
+        const bounds = gbRigBounds[position];
+        if (!bounds) return 1.14;
+        const robot = gbMatch.robots[side], scale = scales[side] ?? robot.scale;
+        const horizontal = scale*(robot.proportions?.width || 1), vertical = scale*(robot.proportions?.height || 1);
+        const direction = position === "left" ? 1 : -1, base = position === "left" ? 290 : 830;
+        const positionX = base+direction*(positions[side] ?? (robot.x || 0));
+        const left = positionX+(direction > 0 ? bounds.x : -bounds.x-bounds.width)*horizontal;
+        const right = left+bounds.width*horizontal;
+        const top = 192+230*(1-vertical)+bounds.y*vertical-(poses[side]?.lift || 0);
+        const bottom = top+bounds.height*vertical;
+        return Math.min(1.14,(edges.width/2-18)/Math.max(1,560-left,right-560),416/Math.max(1,440-top),50/Math.max(1,bottom-440));
+      });
+      const safeZoom = Math.min(1.14,416/(18+331*largest+tallestJump),...boundsZoom);
+      const zoom = Math.min(safeZoom,fit*camera.zoom);
+      const shake = camera.shake * Math.sin(elapsed * .075);
+      gbEl("gbCamera").setAttribute("transform",`translate(${560+shake} ${440+shake/2}) scale(${zoom}) translate(-560 -440)`);
+      for (const [position,side] of Object.entries(visible)) {
+        const bot = gbMatch.robots[side], left = position === "left", dir = left ? 1 : -1, base = left ? 290 : 830;
+        const node = gbEl(left ? "gbRigLeft" : "gbRigRight"), pose = poses[side] || bot.pose || {};
+        const x = base+dir*(positions[side] ?? (bot.x || 0));
+        node.setAttribute("transform",`translate(${x} 192) scale(${dir} 1)`);
+        const dPose = {...pose,advance:(pose.advance || 0)*.38};
+        const scale = scales[side] ?? bot.scale;
+        gbPoseRig(node,dPose,bot.health,scale,bot.proportions);
+        if (batteries[side] != null) {
+          const hud = gbEl(left ? "gbHudLeft" : "gbHudRight");
+          const meter = hud.querySelector(".gb-battery meter");
+          if (meter && meter.value !== batteries[side]) {
+            meter.value = batteries[side];
+            hud.querySelector(".gb-battery label span").textContent = `${meter.value}%`;
+          }
+        }
+        const shadow = gbEl(left ? "gbShadowLeft" : "gbShadowRight");
+        shadow.setAttribute("cx",x+dir*(dPose.advance || 0));
+        shadow.setAttribute("rx",88*scale * (1-Math.min(.3,(pose.lift || 0)/400)));
+      }
+    }
+    function gbArenaEffect(effect,animate) {
+      if (!effect) return;
+      const position = gbPerspective().left === effect.side ? "left" : "right";
+      const robot = gbMatch.robots[effect.side], dir = position === "left" ? 1 : -1;
+      const x = (dir === 1 ? 290 : 830)+dir*(robot.x || 0), anchor = gbAnchors[effect.part] || {x:0,y:10};
+      const svg = gbEl("gbFx");
+      if (effect.type === "detach") {
+        const key = `${effect.side}:${effect.segment || effect.part}`;
+        if (gbDebris.has(key)) return;
+        const free = document.createElementNS("http://www.w3.org/2000/svg","g");
+        const rig = gbEl(dir === 1 ? "gbRigLeft" : "gbRigRight");
+        const selector = effect.segment ? `[data-segment="${CSS.escape(effect.segment)}"]` : `[data-part="${CSS.escape(effect.part)}"]`;
+        const model = rig.querySelector(selector)?.cloneNode(true);
+        if (!model) return;
+        model.style.display = "";
+        free.append(model);
+        const target = x+dir*(78+gbDebris.size*12);
+        free.setAttribute("transform",`translate(${target} 413) rotate(${dir*73}) scale(.52)`);
+        svg.append(free);
+        gbDebris.set(key,free);
+        if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) free.animate([
+          {transform:`translate(${x+dir*anchor.x}px,${192+anchor.y}px) rotate(0deg) scale(.8)`},
+          {transform:`translate(${target+dir*22}px,338px) rotate(${dir*142}deg) scale(.62)`,offset:.58},
+          {transform:`translate(${target}px,413px) rotate(${dir*73}deg) scale(.52)`}
+        ],{duration:720,easing:"cubic-bezier(.14,.71,.3,1)"});
+      }
+      if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const burst = document.createElementNS("http://www.w3.org/2000/svg","g");
+      burst.setAttribute("transform",`translate(${x+dir*anchor.x} ${192+anchor.y+10})`);
+      const color = effect.type === "electric" || effect.type === "failure" ? "#7ee9ff" : "#ffbf72";
+      burst.innerHTML = Array.from({length:12},(_,i) => `<path d="M0 0 ${20+i*2} 0" transform="rotate(${i*31})" stroke="${color}" stroke-width="${i%3+1}" stroke-linecap="round"/>`).join("")+
+        '<circle r="13" fill="#faf0cf99"/><circle class="gb-smoke" cy="-24" r="38" fill="#bebcb94a"/>';
+      svg.append(burst);
+      for (const child of burst.children) {
+        const anim = child.animate([{opacity:.87,scale:"1"},{opacity:0,scale:child.classList.contains("gb-smoke") ? "2.3" : "1.7"}],{duration:710,easing:"ease-out"});
+        anim.finished.catch(()=>{}).finally(()=>child.remove());
+      }
+      setTimeout(()=>burst.remove(),750);
+    }
+    function gbShowResult() {
+      if (gbMatch?.status !== "finished") return;
+      const result = gbMatch.result;
+      if (result.showAt && (gbMatch.directorPausedAt || Date.now()) < result.showAt && (gbMatch.directorQueue || []).some(entry=>entry.at+entry.duration > Date.now())) return;
+      const playerSide = gbMatch.players.left.key === gpDocId(currentUser) ? "left" :
+        gbMatch.players.right.key === gpDocId(currentUser) ? "right" : null;
+      const title = result.winner ? playerSide === result.winner ? "Kazandın" : playerSide ? "Kaybettin" : `${gbMatch.robots[result.winner].name} kazandı` : "Beraberlik";
+      const report = playerSide ? result.reports?.[playerSide] : null;
+      const lines = report ? gbRepairRows(report) : "";
+      gbEl("gbResult").innerHTML = `<h2>${gbEsc(title)}</h2><p>${gbEsc(result.reason)}</p>${report ? `
+        <p class="gb-muted">${gbEsc(gbMatch.robots[playerSide].name)} · Batarya %${Math.round(report.health.battery)}</p>
+        ${lines || '<p class="gb-muted">Hasar kaydı yok.</p>'}
+        <p>Onarım · ${formatGp(report.fee)}</p>${report.fee ? '<button type="button" class="gb-primary" data-gb-arena-repair>Onar</button>' : ""}
+      ` : ""}<button type="button" data-gb-result-hide>Arenayı incele</button>`;
+      gbEl("gbResult").hidden = false;
+    }
+    function gbPlayScene(scene,force = false) {
+      if (!scene || !gbMatch) return;
+      cancelAnimationFrame(gbAnimationFrame);
+      clearTimeout(gbResultTimer);
+      gbEl("gbResult").hidden = true;
+      gbEl("gbSceneLabel").textContent = scene.summary || "";
+      gbArenaEffect(scene.effect,true);
+      const timeline = scene.timeline;
+      if (!timeline?.duration || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gbFrame();
+        if (gbMatch.status === "finished") gbShowResult();
+        return;
+      }
+      const matchId = gbMatchId, start = performance.now();
+      const run = now => {
+        if (gbMatchId !== matchId || !gbEl("gbPanel").open) return;
+        const elapsed = now-start, poses = {}, positions = {}, cameras = [];
+        for (const track of timeline.tracks) {
+          if (elapsed < track.at) {
+            if (positions[track.side] == null && track.fromX != null) positions[track.side] = track.fromX;
+            continue;
+          }
+          const step = Math.min((elapsed-track.at)/track.duration,1);
+          const {pose,camera} = gbSample(track.clip,step);
+          poses[track.side] = pose;
+          if (track.fromX != null) positions[track.side] = track.fromX+(track.toX-track.fromX)*step;
+          cameras.push(camera);
+        }
+        const camera = {zoom:cameras.at(-1)?.zoom ?? 1,shake:Math.max(0,...cameras.map(state => state.shake))};
+        gbFrame(poses,camera,elapsed,positions);
+        if (elapsed < timeline.duration) gbAnimationFrame = requestAnimationFrame(run);
+        else {
+          gbFrame();
+          if (gbMatch.status === "finished") gbResultTimer = setTimeout(gbShowResult,force ? 380 : 180);
+        }
+      };
+      gbAnimationFrame = requestAnimationFrame(run);
+    }
+    function gbPaintMatch(data) {
+      cancelAnimationFrame(gbIdleArena);
+      gbMatch = data;
+      const active = data.status === "active";
+      if (!isAdmin) gbResumeMarker(active);
+      gbEl("gbArenaLabel").textContent = active ? "ARENA" : "SONUÇ";
+      gbEl("gbArenaExit").hidden = active || !!(data.result?.showAt && (data.directorQueue || []).some(entry=>entry.at+entry.duration > Date.now()));
+      gbEl("gbArenaCommand").hidden = !active || !isAdmin;
+      if (!active) gbEl("gbArenaDirect").hidden = true;
+      gbEl("gbReplay").disabled = !data.lastScene;
+      gbStageRigs();
+      const scene = data.lastScene;
+      const scheduled = data.directorQueue?.some(entry=>entry.at+entry.duration > (data.directorPausedAt || Date.now()));
+      if (scheduled || gbV2Replay) {
+        cancelAnimationFrame(gbAnimationFrame);
+        if (data.revision !== gbStageRevision && scene?.effect) gbArenaEffect(scene.effect,true);
+        gbStartDirectorPlayback();
+      } else if (scene && !scene.programRef && data.revision !== gbStageRevision && (gbStageRevision >= 0 || Date.now()-scene.at < 4000)) {
+        gbPlayScene(scene);
+      } else if (data.revision !== gbStageRevision) {
+        gbFrame();
+        gbEl("gbSceneLabel").textContent = scene?.summary || "Karşılaşma başladı";
+        if (!active) gbShowResult();
+      }
+      for (const side of ["left","right"]) for (const part of gbPhysical) {
+        if (data.robots[side].health?.parts?.[part]?.detached) gbArenaEffect({side,part,type:"detach"},false);
+      }
+      for (const side of ["left","right"]) for (const [segment,state] of Object.entries(data.robots[side].health?.segments || {})) {
+        if (state.detached) gbArenaEffect({side,part:segment.split(".")[0],segment,type:"detach"},false);
+      }
+      if (isAdmin) gbRenderArenaDirector(data);
+      gbStageRevision = data.revision;
+      if (active && data.revision === 0) gbStartArenaIdle(data);
+    }
+    function gbStartArenaIdle(data) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const idle = Object.entries(data.robots).filter(([,robot])=>robot.idleAnimation);
+      if (!idle.length) return;
+      void Promise.all(idle.map(([,robot])=>gbPrepareGeometry(robot))).then(()=>{
+        if (gbMatch?.id !== data.id || gbMatch.revision !== data.revision) return;
+        const clips = idle.map(([side,robot])=>[side,gbState.animations[robot.idleAnimation]])
+          .filter(([,clip])=>clip?.duration <= 20000);
+        if (!clips.length) return;
+        const start = performance.now();
+        const render = now=>{
+          if (gbMatch?.id !== data.id || gbMatch.revision !== 0) return;
+          const poses = {};
+          for (const [side,clip] of clips) {
+            const sample = gbClipSample(clip,((now-start)%clip.duration)/clip.duration,()=>{});
+            if (sample) poses[side] = {...data.robots[side].idlePose,...sample.pose};
+          }
+          gbFrame(poses);
+          gbIdleArena = requestAnimationFrame(render);
+        };
+        gbIdleArena = requestAnimationFrame(render);
+      }).catch(()=>{});
+    }
+    function gbStopArena() {
+      gbStopMatch?.(); gbStopMatch = null;
+      gbStageResize?.disconnect();
+      gbResetDirectorPlayback();
+      cancelAnimationFrame(gbAnimationFrame); cancelAnimationFrame(gbIdleArena); clearTimeout(gbResultTimer);
+      gbMatch = null; gbMatchId = ""; gbStageRevision = -1; gbRigKeys = {}; gbRigBounds = {}; gbDebris.clear();
+      gbEl("gbFx").replaceChildren();
+      gbEl("gbResult").hidden = true;
+      if (gbFullscreenEntered && document.fullscreenElement === gbEl("gbPanel")) document.exitFullscreen?.().catch(()=>{});
+      gbFullscreenEntered = false;
+    }
+    function gbFitStage() {
+      const stage = gbEl("gbStage"), {width,height} = stage.getBoundingClientRect();
+      if (!height) return;
+      const worldWidth = Math.max(1120,Math.min(2240,Math.round(width*500/height)));
+      const bounds = `${(1120-worldWidth)/2} 0 ${worldWidth} 500`;
+      if (stage.getAttribute("viewBox") !== bounds) stage.setAttribute("viewBox",bounds);
+    }
+    async function gbRequestLandscape() {
+      if (!matchMedia("(max-width: 800px)").matches) return;
+      try {
+        if (screen.orientation?.lock && gbEl("gbPanel").requestFullscreen && !document.fullscreenElement) {
+          await gbEl("gbPanel").requestFullscreen();
+          gbFullscreenEntered = true;
+          await screen.orientation.lock("landscape");
+        }
+      } catch {}
+    }
+    function gbOpenMatch(id) {
+      if (gbMatchId === id) return;
+      gbStopArena();
+      const session = gbSession();
+      gbMatchId = gbId(id);
+      gbShowPage("arena");
+      gbStatus("Karşılaşma yükleniyor…");
+      gbFitStage();
+      if (typeof ResizeObserver === "function") {
+        gbStageResize ||= new ResizeObserver(gbFitStage);
+        gbStageResize.observe(gbEl("gbStage"));
+      }
+      gbStopMatch = managedSnapshot("globots",gbRef("matches",id),snapshot => {
+        try {
+          session.guard();
+          const data = snapshot.data();
+          if (!data && snapshot.metadata?.fromCache) return;
+          gbAssert(data && (isAdmin || data.memberKeys.includes(session.key)),"Karşılaşma bu hesaba ait değil.");
+          gbStatus("");
+          gbPaintMatch(data);
+          if (data.status === "finished") void gbReconcileHold({release:{robotId:data.players[gbPerspective().left].robotId,hold:data.players[gbPerspective().left].hold}}).catch(()=>{});
+        } catch (error) { gbStatus(gbPermission(error),true); }
+      },error => gbStatus(gbPermission(error),true));
+    }
+
+    let gbV2FrameId = 0, gbV2Replay = null, gbV2Playback = "", gbV2Visual = null, gbV2Opening = null, gbV2Task = 0;
+    let gbPreviewFrame = 0, gbPreviewVersion = 0;
+    const gbV2Pending = new Map();
+    const gbV2Failed = new Set();
+    const gbPreviewIdleFrames = new WeakMap();
+    const gbV2Programs = new WeakMap(), gbV2Tracks = new WeakMap();
+
+    function gbMixPose(from,to,progress) {
+      return Object.fromEntries([...new Set([...Object.keys(from || {}),...Object.keys(to || {})])].map(key=>
+        [key,(from?.[key] || 0)*(1-progress)+(to?.[key] || 0)*progress]));
+    }
+    function gbV2Get(kind,id,onReady=gbStartDirectorPlayback) {
+      const key = `gbMedia2:${kind}:${id}`;
+      if (gbAssetCache.has(key)) return gbAssetCache.get(key);
+      if (!gbV2Pending.has(key) && !gbV2Failed.has(key)) {
+        gbV2Pending.set(key,true);
+        void gbMedia(kind,id).then(onReady,error=>{
+          gbV2Pending.delete(key);
+          gbV2Failed.add(key);
+          if (gbIsOpen()) gbStatus(gbPermission(error),true);
+        }).finally(()=>gbV2Pending.delete(key));
+      }
+      return null;
+    }
+    function gbClipSample(clip,progress,onReady) {
+      if (clip.frames) return gbMixMotion(clip,progress);
+      if (!clip.chunks?.length) return null;
+      const index = Math.max(0,clip.chunks.findIndex(chunk=>chunk.end >= progress));
+      const located = clip.chunks[index], segment = gbV2Get("animations",located.id,onReady);
+      const next = clip.chunks[index+1];
+      if (next && (progress-located.start)/(located.end-located.start || 1) >= .58) gbV2Get("animations",next.id,onReady);
+      return segment ? gbMixMotion({...clip,frames:segment.frames},progress) : null;
+    }
+    function gbV2Program(row) {
+      if (row?.timeline && !row.program) {
+        if (!gbV2Programs.has(row)) {
+          const {duration,tracks} = row.timeline;
+          const clips = Object.fromEntries(tracks.map(track=>[track.clip.id,gbClipRef(track.clip)]));
+          const adapted = tracks.map(({clip,...track})=>({...track,animation:clip.id,fromPose:clip.frames[0].pose,
+            fromX:track.fromX ?? gbMatch.robots[track.side].x ?? 0,toX:track.toX ?? gbMatch.robots[track.side].x ?? 0}));
+          gbV2Programs.set(row,{duration,tracks:adapted,clips});
+        }
+        return gbV2Programs.get(row);
+      }
+      if (!row?.program?.parts) return row?.program;
+      if (gbV2Programs.has(row)) return gbV2Programs.get(row);
+      const slices = row.program.parts.map(id=>gbV2Get("events",id));
+      if (slices.some(slice=>!slice)) return null;
+      const loaded = {...row.program,tracks:slices.flatMap(slice=>slice.tracks),clips:Object.assign({},...slices.map(slice=>slice.clips))};
+      gbV2Programs.set(row,loaded);
+      return loaded;
+    }
+    function gbV2Effects(effect) {
+      const svg = gbEl("gbStage");
+      if (!effect) { svg.style.filter = ""; svg.style.removeProperty("--gb-active-light"); return; }
+      const clean = gbEffects(effect);
+      const color = clean.light || clean.aura || clean.tint || clean.spark;
+      svg.style.filter = color ? `drop-shadow(0 0 ${8+22*(clean.lightStrength ?? .2)}px ${color}) brightness(${1+(clean.lightStrength ?? .2)*.2})` : "";
+      if (color) svg.style.setProperty("--gb-active-light",color);
+    }
+    function gbV2Sample(program,elapsed,opening,previous) {
+      const poses = {}, positions = {}, scales = {}, frameHealth = {};
+      let camera = {zoom:1,shake:0}, effect = null;
+      if (!gbV2Tracks.has(program)) gbV2Tracks.set(program,Object.fromEntries(["left","right"].map(side=>[side,program.tracks.filter(track=>track.side === side)])));
+      for (const side of ["left","right"]) {
+        const relevant = gbV2Tracks.get(program)[side];
+        if (!relevant.length) {
+          if (program.baseline?.[side]) {
+            poses[side] = program.baseline[side].pose;
+            positions[side] = program.baseline[side].x;
+            scales[side] = program.baseline[side].scale;
+          }
+          continue;
+        }
+        const track = relevant.findLast(item=>item.at <= elapsed) || relevant[0];
+        const clip = program.clips[track.animation];
+        const progress = Math.max(0,Math.min(1,(elapsed-track.at)/track.duration));
+        const reach = Math.min(1,Math.max(0,elapsed-track.at)/Math.min(240,track.duration*.5));
+        const nearStart = track === relevant[0] && opening?.poses?.[side] != null;
+        const starting = nearStart ? opening.poses[side] : track.fromPose;
+        const sample = progress > 0 && progress < 1 ? gbClipSample(clip,progress) : null;
+        let pose = progress === 1 ? clip.last : sample?.pose || (progress > 0 ? previous?.poses?.[side] || clip.first : starting);
+        if (reach < 1) pose = gbMixPose(starting,pose,reach);
+        const robot = gbMatch.robots[side];
+        if (gbPerformance(robot.health) === 0 && !["fall","stagger","collapse"].includes(clip.id) && gbMatch.status === "active" && !track.stopAllowed) pose = previous?.poses?.[side] || robot.pose || {};
+        poses[side] = pose;
+        const actualX = nearStart ? opening.positions[side] ?? track.fromX : track.fromX;
+        positions[side] = actualX+(track.toX-actualX)*progress;
+        if (track.toScale != null) scales[side] = track.fromScale+(track.toScale-track.fromScale)*progress;
+        if (typeof track.fromBattery === "number") frameHealth[side] = Math.round(track.fromBattery+(track.toBattery-track.fromBattery)*progress);
+        if (sample) camera = {zoom:sample.camera.zoom,shake:Math.max(camera.shake,sample.camera.shake)};
+        if (progress > 0 && progress < 1) effect = sample?.effect || track.effect || effect;
+      }
+      return {poses,positions,scales,camera,effect,frameHealth};
+    }
+    function gbStartDirectorPlayback() {
+      if (!gbMatch || !gbIsOpen()) return;
+      cancelAnimationFrame(gbV2FrameId);
+      const session = ++gbV2Task;
+      const render = () => {
+        if (session !== gbV2Task || !gbMatch || !gbIsOpen()) return;
+        const now = gbV2Replay ? Date.now() : gbMatch.directorPausedAt || Date.now();
+        const queue = gbV2Replay ? [gbV2Replay] : gbMatch.directorQueue || [];
+        const current = queue.find(item=>item.at+item.duration > now);
+        if (!current) {
+          if (gbV2Replay) {gbV2Replay = null; gbV2Playback = ""; gbStartDirectorPlayback(); return;}
+          if (gbV2Playback) gbFrame();
+          gbV2Finished();
+          return;
+        }
+        const row = gbV2Get("events",current.id);
+        const program = gbV2Program(row);
+        const waiting = queue.find(item=>item.at > current.at);
+        if (waiting) {
+          const next = gbV2Program(gbV2Get("events",waiting.id));
+          if (next) for (const clip of Object.values(next.clips)) if (clip.chunks) gbV2Get("animations",clip.chunks[0].id);
+        }
+        if (!program) return;
+        const elapsed = Math.max(0,now-current.at);
+        if (gbV2Playback !== current.id) {
+          gbV2Opening = gbV2Visual;
+          gbV2Playback = current.id;
+          gbEl("gbSceneLabel").textContent = row.summary || "Sahne";
+          gbEl("gbReplay").disabled = false;
+        }
+        gbV2Visual = gbV2Sample(program,elapsed,gbV2Opening,gbV2Visual);
+        gbFrame(gbV2Visual.poses,gbV2Visual.camera,elapsed,gbV2Visual.positions,gbV2Visual.scales,gbV2Visual.frameHealth);
+        gbV2Effects(gbV2Visual.effect);
+        if (gbMatch.directorPausedAt && !gbV2Replay) return;
+        gbV2FrameId = requestAnimationFrame(render);
+      };
+      render();
+    }
+    function gbV2Finished() {
+      gbV2Effects(null);
+      gbV2Visual = null;
+      gbV2Playback = "";
+      if (gbMatch?.status === "finished") { gbEl("gbArenaExit").hidden = false; gbShowResult(); }
+    }
+    function gbResetDirectorPlayback() {
+      ++gbV2Task;
+      cancelAnimationFrame(gbV2FrameId);
+      gbV2Replay = null;
+      gbV2Opening = null;
+      gbV2Effects(null);
+      gbV2Visual = null;
+      gbV2Playback = "";
+      gbV2Failed.clear();
+    }
+    async function gbReplayDirector() {
+      const scene = gbMatch?.lastScene;
+      const id = scene?.programRef || gbV2Playback || gbMatch?.directorQueue?.at(-1)?.id;
+      if (!id) return gbPlayScene(scene,true);
+      const row = await gbMedia("events",id);
+      if (!gbMatch || row.matchId !== gbMatch.id) return;
+      gbEl("gbResult").hidden = true;
+      gbV2Replay = {id,at:Date.now(),duration:row.program.duration};
+      gbV2Playback = "";
+      gbStartDirectorPlayback();
+    }
+    async function gbShowDirectorPreview(modelId,animationId) {
+      const generation = ++gbPreviewVersion;
+      cancelAnimationFrame(gbPreviewFrame);
+      const raw = (await getDoc(gbRef("models",modelId))).data() || gbState.models[modelId];
+      gbAssert(raw?.name,"Önizlenecek model bulunamadı.");
+      await gbPrepareGeometry(raw);
+      if (generation !== gbPreviewVersion || gbPage !== "director") return;
+      const preview = gbEl("gbDirectorPreview");
+      preview.innerHTML = gbAssembly(raw);
+      gbEl("gbDirectorPreviewName").textContent = raw.name;
+      gbPoseRig(preview,raw.idlePose || {},null,Math.min(1.07,raw.scale),raw.proportions);
+      if (!animationId) return;
+      const clip = (await getDoc(gbRef("animations",animationId))).data() || gbState.animations[animationId];
+      gbAssert(clip?.name,"Önizlenecek animasyon bulunamadı.");
+      const start = performance.now();
+      const render = now=>{
+        if (generation !== gbPreviewVersion || gbPage !== "director" || !gbIsOpen()) return;
+        const progress = Math.min(1,(now-start)/clip.duration);
+        const sampled = gbClipSample(clip,progress,()=>{});
+        if (sampled) gbPoseRig(preview,sampled.pose,null,Math.min(1.07,raw.scale),raw.proportions);
+        if (progress < 1 || !sampled) gbPreviewFrame = requestAnimationFrame(render);
+      };
+      gbPreviewFrame = requestAnimationFrame(render);
+    }
+    function gbRenderIdle(preview,robot) {
+      const existing = gbPreviewIdleFrames.get(preview);
+      if (existing) cancelAnimationFrame(existing);
+      const clip = gbState.animations[robot.idleAnimation];
+      if (!clip || clip.duration > 20000) return;
+      const start = performance.now();
+      const render = now=>{
+        if (!gbIsOpen() || preview !== gbEl("gbPreview") || gbPage !== "build") return;
+        const progress = (now-start)%clip.duration/clip.duration, sampled = gbClipSample(clip,progress,()=>{});
+        if (sampled) gbPoseRig(preview,sampled.pose,null,Math.min(1.12,robot.scale),robot.proportions);
+        gbPreviewIdleFrames.set(preview,requestAnimationFrame(render));
+      };
+      gbPreviewIdleFrames.set(preview,requestAnimationFrame(render));
+    }
+
+    let gbPage = "garage", gbEditId = "", gbEditVersion = 0, gbEditParts = {}, gbStopProfile = null, gbStopDirector = null, gbRefreshTask = null;
+    let gbRequestStop = null, gbRequestId = "", gbDirectorMatch = "", gbPreviewWatch = null, gbStatusWatch = null;
+    let gbCommandLog = [], gbLastMcpCheck = 0, gbLoggedMatch = "";
+    const gbUiBusy = new Set();
+    const gbModuleMarks = {beam:"⟐",shield:"⬟",jet:"⟫",claw:"⌁",core:"◈",wave:"≋",matrix:"▦"};
+    function gbStatus(message,error = false) {
+      const box = gbEl("gbStatus");
+      box.hidden = !message;
+      box.textContent = message || "";
+      box.dataset.error = String(error);
+    }
+    function gbIsOpen() { return !!gbEl("gbPanel")?.open; }
+    function gbResumeKey(user = currentUser) { return `glogego_globots_resume_${gpDocId(user)}`; }
+    function gbResumeMarker(value) {
+      try {
+        if (value === undefined) return !!localStorage.getItem(gbResumeKey());
+        if (value) localStorage.setItem(gbResumeKey(),"1");
+        else localStorage.removeItem(gbResumeKey());
+      } catch {}
+      return false;
+    }
+    function gbRestoreActive() {
+      if (!currentUser || isAdmin || gbIsOpen() || !gbResumeMarker()) return;
+      gbEl("gbPanel").showModal();
+      gbEl("gbAdminNav").hidden = true;
+      gbShowPage("matchmaking");
+      gbStatus("Karşılaşma aranıyor…");
+      gbOpenProfile();
+    }
+    function gbShowPage(page) {
+      gbPage = page;
+      gbEl("gbPanel").dataset.view = page;
+      for (const section of gbEl("gbPanel").querySelectorAll("[data-gb-screen]")) section.hidden = section.dataset.gbScreen !== page;
+      for (const tab of gbEl("gbNav").querySelectorAll("[data-gb-page]")) {
+        if (tab.dataset.gbPage === page) tab.setAttribute("aria-current","page");
+        else tab.removeAttribute("aria-current");
+      }
+      gbEl("gbPanel").querySelector(".gb-scroll").scrollTop = 0;
+      syncSubscriptions();
+    }
+    async function gbDo(key,button,work) {
+      if (gbUiBusy.has(key)) return;
+      const session = gbSession();
+      gbUiBusy.add(key);
+      if (button) button.disabled = true;
+      gbStatus("");
+      try {
+        const message = await work(session);
+        session.guard();
+        if (typeof message === "string" && gbIsOpen()) gbStatus(message);
+      } catch (error) {
+        if (currentUser === session.user && gbIsOpen()) gbStatus(gbPermission(error),true);
+      } finally {
+        gbUiBusy.delete(key);
+        if (button?.isConnected) button.disabled = false;
+      }
+    }
+    function gbOpenProfile() {
+      const session = gbSession();
+      if (gbStopProfile || isAdmin) return;
+      let released = "";
+      gbStopProfile = managedSnapshot("globots-profile",gbPlayerRef(session.user),snapshot => {
+        try { session.guard(); } catch { return; }
+        gbState.profile = snapshot.data() || {};
+        const profile = gbState.profile;
+        gbResumeMarker(!!(profile.matchId || profile.queued));
+        if (profile.matchId && gbIsOpen()) {
+          gbOpenMatch(profile.matchId);
+          return;
+        }
+        if (profile.release && profile.release.hold !== released) {
+          released = profile.release.hold;
+          void gbReconcileHold(profile).catch(()=>{released = "";});
+        }
+        gbRenderQueue();
+        if (gbEl("gbStatus").textContent === "Karşılaşma aranıyor…") {
+          gbStatus("");
+          if (!profile.queued) void gbNavigate("garage");
+        }
+      },error => gbStatus(gbPermission(error),true));
+    }
+    function gbClosePanel(force = false) {
+      if (!gbIsOpen() || !force && gbMatch?.status === "active") return;
+      gbStopProfile?.(); gbStopProfile = null;
+      gbStopDirector?.(); gbStopDirector = null;
+      gbPreviewWatch?.(); gbPreviewWatch = null;
+      gbStatusWatch?.(); gbStatusWatch = null;
+      gbRequestStop?.(); gbRequestStop = null;
+      gbStopArena();
+      gbEl("gbPanel").close();
+      syncSubscriptions();
+    }
+    function gbResetUi() {
+      gbClosePanel(true);
+      gbState.tokens = []; gbState.profile = null; gbState.robotRows.clear();
+      gbRefreshTask = null; gbTokenTask = null; gbRequestId = ""; gbDirectorMatch = "";
+      gbCommandLog = []; gbLastMcpCheck = 0; gbLoggedMatch = "";
+      gbEditId = ""; gbUiBusy.clear();
+    }
+    async function gbOpenPanel(page = null) {
+      if (!currentUser) return;
+      if (!gbIsOpen()) {
+        gbEl("gbPanel").showModal();
+        gbEl("gbAdminNav").hidden = !isAdmin;
+        gbOpenProfile();
+      }
+      await gbNavigate(page || (isAdmin ? "director" : "garage"));
+    }
+    async function gbNavigate(page) {
+      if (!gbIsOpen() || gbMatch?.status === "active" || (page === "director" && !isAdmin)) return;
+      gbStatus("");
+      gbShowPage(page);
+      if (page === "build") {
+        gbOpenBuilder("");
+        await gbDo("load-build",null,async () => { await gbRefreshGarage(); gbRenderEditorChoices(); });
+      } else if (["garage","modules","matchmaking"].includes(page)) {
+        gbRenderGarage(); gbRenderQueue(); gbRenderModules();
+        await gbDo("garage-load",null,gbRefreshGarage);
+      } else if (page === "shop") {
+        gbRenderShop();
+        await gbDo("shop-load",null,async ()=>{await gbLoadCatalog();gbRenderShop();});
+      } else if (page === "history") {
+        await gbDo("history",null,gbReadHistory);
+      } else if (page === "director") {
+        await gbDo("director",null,gbReadDirector);
+      }
+    }
+    async function gbRefreshGarage(force = false) {
+      if (gbRefreshTask) return gbRefreshTask;
+      const session = gbSession();
+      const task = Promise.allSettled([gbLoadCatalog(force === true),gbLoadTokens()]).then(async ([catalog,inventory]) => {
+        session.guard();
+        if (inventory.status === "rejected") throw inventory.reason;
+        const rows = await gbReadRobots(inventory.value);
+        session.guard();
+        gbState.robotRows = rows;
+        if (!gbIsOpen()) return;
+        gbRenderGarage(); gbRenderQueue(); gbRenderModules();
+        if (catalog.status === "rejected") throw catalog.reason;
+      }).finally(() => { if (gbRefreshTask === task) gbRefreshTask = null; });
+      gbRefreshTask = task;
+      return task;
+    }
+    function gbRenderGarage() {
+      const grid = gbEl("gbRobotGrid");
+      if (!gbState.robotRows.size) {
+        grid.innerHTML = '<div class="gb-card"><h2>Garaj boş</h2><p class="gb-muted">Atlas parçalarıyla ilk robotunu kur.</p><button type="button" class="gb-primary" data-gb-page="build">Robot oluştur</button></div>';
+        return;
+      }
+      grid.innerHTML = [...gbState.robotRows.values()].map(row => {
+        const busy = row.matchId || row.queueFor || row.token.globotsBusy;
+        const repair = gbRepairQuote(row);
+        return `<article class="gb-card"><div class="gb-robot-frame">${gbPreviewSvg(row,row.health)}</div><div class="gb-card-header"><h2>${gbEsc(row.name)}</h2><span class="gb-muted">${row.scale >= 1.5 ? "Titan" : row.scale > 1 ? "Ağır" : "Standart"}</span></div>
+          ${gbMeters(row)}<p class="gb-muted">${busy ? "Robot kullanımda" : row.module ? gbEsc(row.module.name) : "Modül yuvası boş"}</p>
+          ${repair.fee ? `<details><summary>Tamir raporu</summary>${gbRepairRows(repair)}</details>` : ""}
+          <div class="gb-buttons"><button type="button" data-gb-edit="${gbEsc(row.id)}" ${busy ? "disabled" : ""}>Düzenle</button>
+          <button type="button" data-gb-find="${gbEsc(row.id)}" ${busy || !gbPerformance(row.health) ? "disabled" : ""}>Maç ara</button>
+          ${repair.fee ? `<button type="button" data-gb-repair="${gbEsc(row.id)}" ${row.matchId || row.queueFor ? "disabled" : ""}>Onar · ${formatGp(repair.fee)}</button>` : ""}</div></article>`;
+      }).join("");
+    }
+    function gbRepairRows(quote) {
+      const severity = {light:"Hafif hasar",heavy:"Ağır hasar",offline:"Devre dışı",detached:"Yeniden takılacak"};
+      const rows = quote.lines.map(line=>{
+        const [slot,joint] = line.slot.split(".");
+        return [`${gbSlots[slot]}${joint ? ` / ${joint}` : ""}`,severity[line.severity] || (line.detached ? severity.detached : `%${line.hp}`),line.fee];
+      });
+      if (quote.charge) rows.push(["Batarya","Şarj",quote.charge]);
+      if (quote.body) rows.push(["Genel sistem","Dayanıklılık",quote.body]);
+      return rows.length ? `<ul class="gb-command-log">${rows.map(([part,state,price])=>`<li>${gbEsc(part)} · ${gbEsc(state)} · ${formatGp(price)}</li>`).join("")}</ul>` : "";
+    }
+    function gbPartOptions(slot) {
+      const included = gbState.robotRows.get(gbEditId)?.token.globotsIncluded?.[slot];
+      return [...Object.values(gbState.parts).filter(item => item.slot === slot && (item.free || item.id === included)).map(part => ({
+        value:part.id,part,label:part.name
+      })),...gbState.tokens.filter(token => token.globotsAsset.kind === "parts" && gbState.parts[token.globotsAsset.id]?.slot === slot &&
+        (!token.globotsMounted || token.globotsMounted === gbEditId) && !gloMarketListed(token)).map(token => ({
+        value:token.id,part:gbState.parts[token.globotsAsset.id],asset:token.id,label:token.title
+      }))];
+    }
+    function gbModuleOptions(robotId) {
+      return gbState.tokens.filter(token => token.globotsAsset.kind === "modules" && gbState.modules[token.globotsAsset.id] &&
+        (!token.globotsMounted || token.globotsMounted === robotId) && !gloMarketListed(token)).map(token => ({
+        ...gbState.modules[token.globotsAsset.id],asset:token.id
+      }));
+    }
+    function gbRenderEditorChoices() {
+      const host = gbEl("gbSlots"), form = gbEl("gbBuildForm");
+      host.innerHTML = Object.entries(gbSlots).map(([slot,label]) => {
+        const selected = gbEditParts[slot]?.asset || gbEditParts[slot]?.id || "";
+        const options = gbPartOptions(slot);
+        return `<div class="gb-slot"><label>${label}<select name="${slot}" data-gb-slot="${slot}"><option value="">Takılı değil</option>${options.map(row =>
+          `<option value="${gbEsc(row.value)}" ${row.value === selected ? "selected" : ""}>${gbEsc(row.label)}</option>`
+        ).join("")}</select></label><button type="button" data-gb-remove="${slot}" aria-label="${label} çıkar">×</button></div>`;
+      }).join("");
+      const slot = form.elements.module, before = slot.value || gbState.robotRows.get(gbEditId)?.module?.asset;
+      slot.innerHTML = '<option value="">Modül yok</option>'+gbModuleOptions(gbEditId).map(module => `<option value="${gbEsc(module.asset)}">${gbEsc(module.name)}</option>`).join("");
+      slot.value = [...slot.options].some(option => option.value === before) ? before : "";
+      gbPaintBlueprint();
+    }
+    function gbOpenBuilder(id) {
+      gbEditId = id;
+      const form = gbEl("gbBuildForm"), robot = gbState.robotRows.get(id) || gbDefaultRobot();
+      gbEditVersion = robot.buildVersion || 0;
+      gbEditParts = {...robot.parts};
+      form.reset();
+      form.elements.robotName.value = id ? robot.name : "";
+      form.elements.scale.value = String(robot.scale);
+      if (!form.elements.scale.value) {
+        const custom = document.createElement("option"); custom.value = robot.scale; custom.textContent = `Özel · ${robot.scale}×`;
+        form.elements.scale.add(custom); form.elements.scale.value = custom.value;
+      }
+      form.elements.color.value = robot.color; form.elements.eyes.value = robot.eyes;
+      gbEl("gbBuildHeading").textContent = id ? robot.name : "Robot oluştur";
+      gbShowPage("build");
+      gbRenderEditorChoices();
+    }
+    function gbPaintBlueprint() {
+      const form = gbEl("gbBuildForm"), input = form.elements, selected = gbModuleOptions(gbEditId).find(item => item.asset === input.module.value);
+      const robot = gbRobot(gbEditId || "preview",{name:input.robotName.value.trim() || "Atlas",parts:gbEditParts,
+        color:input.color.value,eyes:input.eyes.value,scale:Number(input.scale.value),...gbVisualFields(gbState.robotRows.get(gbEditId))},gbState.parts,{draft:true});
+      if (selected) robot.module = selected;
+      gbEl("gbPreview").innerHTML = gbAssembly(robot);
+      gbPoseRig(gbEl("gbPreview"),robot.idlePose || {armF:-12,legF:4,elbowF:-13},gbState.robotRows.get(gbEditId)?.health,Math.min(robot.scale,1.19),robot.proportions);
+      gbRenderIdle(gbEl("gbPreview"),robot);
+      gbEl("gbPreviewName").textContent = robot.name;
+      gbEl("gbPreviewCount").textContent = `${Object.keys(robot.parts).length} / ${Object.keys(gbSlots).length} parça`;
+    }
+    function gbRenderQueue() {
+      const field = gbEl("gbQueueForm").elements.robot, value = field.value;
+      const queue = gbState.profile?.queued;
+      field.innerHTML = [...gbState.robotRows.values()].filter(row => !row.matchId && (!row.queueFor || row.id === queue?.robotId) &&
+        (!row.token.globotsBusy || row.id === queue?.robotId) && gbPerformance(row.health)>0).map(row => `<option value="${gbEsc(row.id)}">${gbEsc(row.name)}</option>`).join("");
+      if ([...field.options].some(row => row.value === value)) field.value = value;
+      field.disabled = !!queue;
+      gbEl("gbCancelQueue").hidden = !queue;
+      gbEl("gbQueueForm").querySelector('button[type="submit"]').disabled = !field.options.length || !!queue;
+      gbEl("gbQueueStatus").textContent = queue ? "Rakip bekleniyor…" : field.options.length ? "" : "Kullanılabilir bir robot seçmek için garaja dön.";
+    }
+    function gbShopCard(item,kind,owned = false) {
+      const label = kind === "parts" ? gbSlots[item.slot] : kind === "robots" ? "Robot seti" : "Modül";
+      return `<article class="gb-card"><div class="gb-card-header"><span class="gb-item-icon" aria-hidden="true">${gbModuleMarks[item.icon] || "◈"}</span><span class="gb-muted">${label}</span></div><h2>${gbEsc(item.name)}</h2>
+        ${item.description ? `<p class="gb-muted">${gbEsc(item.description)}</p>` : ""}
+        ${kind === "modules" ? `<p class="gb-muted">Saldırı ${gbEsc(item.damage)} · Savunma ${gbEsc(item.defense)}</p>` : kind === "parts" ? `<p class="gb-muted">Zırh ${gbEsc(item.armor)} · Kütle ${gbEsc(item.mass)}</p>` : ""}
+        ${owned ? '<button type="button" data-gb-page="garage">Garajda tak</button>' : `<button type="button" class="gb-primary" data-gb-buy="${kind}:${gbEsc(item.id)}">${formatPriceByCurrency(item.price,item.currency)} · Satın al</button>`}</article>`;
+    }
+    function gbRenderShop() {
+      const filter = gbEl("gbShopType").value, rows = [["robots",gbState.models],["parts",gbState.parts],["modules",gbState.modules]];
+      gbEl("gbShopGrid").innerHTML = rows.filter(([type]) => filter === "all" || filter === type).flatMap(([type,catalogue]) =>
+        Object.values(catalogue).filter(item => item.name && !item.free && item.price > 0).map(item => gbShopCard(item,type))
+      ).join("") || '<p class="gb-muted">Bu bölümde ürün bulunmuyor.</p>';
+    }
+    function gbRenderModules() {
+      const items = gbState.tokens.filter(row => row.globotsAsset.kind === "modules");
+      gbEl("gbModuleGrid").innerHTML = items.map(row => {
+        const module = gbState.modules[row.globotsAsset.id];
+        return module ? gbShopCard(module,"modules",true) : "";
+      }).join("") || '<p class="gb-muted">Envanterinde modül yok.</p>';
+    }
+    async function gbReadHistory() {
+      const session = gbSession();
+      let records;
+      try { records = await getDocs(query(gbCollection("matches"),where("memberKeys","array-contains",session.key),orderBy("startedAtClient","desc"),limit(30))); }
+      catch (error) {
+        if (!gloIndexUnavailable(error)) throw error;
+        records = await getDocs(query(gbCollection("matches"),where("memberKeys","array-contains",session.key),limit(30)));
+      }
+      session.guard();
+      gbEl("gbHistoryList").innerHTML = records.docs.map(row => {
+        const match = row.data();
+        return `<div class="gb-list-row"><strong>${gbEsc(match.robots.left.name)} · ${gbEsc(match.robots.right.name)}</strong><button type="button" data-gb-room="${gbEsc(row.id)}">${match.status === "active" ? "Maça dön" : "Sonucu gör"}</button></div>`;
+      }).join("") || '<p class="gb-muted">Henüz karşılaşma yok.</p>';
+    }
+    async function gbReadDirector() {
+      const stamp = value => value?.toMillis?.() || (typeof value === "number" ? value : 0);
+      const renderStatus = snap=>{
+        gbLastMcpCheck = stamp(snap.data()?.heartbeat);
+        gbEl("gbDirectorStatus").textContent = gbLastMcpCheck ? `Son MCP doğrulaması · ${new Date(gbLastMcpCheck).toLocaleString("tr-TR")}` : "Henüz başarılı MCP doğrulaması yok.";
+      };
+      if (!gbStatusWatch) gbStatusWatch = managedSnapshot("globots-director",gbRef("models","~director"),renderStatus,error=>gbStatus(gbPermission(error),true));
+      else renderStatus(await gbLive(gbRef("models","~director")));
+      await gbLoadCatalog();
+      const form = gbEl("gbPreviewForm"), models = Object.values(gbState.models), animations = Object.values(gbState.animations);
+      form.elements.model.innerHTML = models.map(row=>`<option value="${gbEsc(row.id)}">${gbEsc(row.name)}</option>`).join("");
+      form.elements.animation.innerHTML = '<option value="">Sabit görünüm</option>'+animations.map(row=>`<option value="${gbEsc(row.id)}">${gbEsc(row.name)}</option>`).join("");
+      if (!gbPreviewWatch) gbPreviewWatch = managedSnapshot("globots-director",gbRef("models","~preview"),snap=>{
+        const preview = snap.data();
+        if (preview?.modelId) void gbShowDirectorPreview(preview.modelId,preview.animationId).catch(error=>gbStatus(gbPermission(error),true));
+      });
+      if (gbStopDirector) return;
+      gbStopDirector = managedSnapshot("globots-director",query(gbCollection("matches"),where("status","==","active"),limit(25)),snapshot => {
+        gbEl("gbDirectorMatches").innerHTML = snapshot.docs.map(row => {
+          const data = row.data();
+          return `<div class="gb-list-row"><strong>${gbEsc(data.robots.left.name)} · ${gbEsc(data.robots.right.name)}</strong><button type="button" data-gb-room="${gbEsc(row.id)}">Arenayı aç</button></div>`;
+        }).join("") || '<p class="gb-muted">Aktif maç bulunamadı.</p>';
+      },error => gbStatus(gbPermission(error),true));
+    }
+    function gbRenderArenaDirector(data) {
+      if (gbLoggedMatch !== data.id) {
+        gbCommandLog = [];
+        gbLoggedMatch = data.id;
+        gbDirectorMatch = data.id;
+        void gbRecentScenes(data.id).catch(()=>{});
+      }
+      const last = data.lastScene;
+      if (last && !gbCommandLog.some(row=>row.id === last.id)) {
+        gbCommandLog = [last,...gbCommandLog].slice(0,8);
+        gbEl("gbArenaCommandLog").innerHTML = gbCommandLog.map(row=>`<li>${gbEsc(row.summary)}</li>`).join("");
+      }
+      const pending = (data.directorQueue || []).filter(entry=>entry.at+entry.duration > (data.directorPausedAt || Date.now())).length;
+      const queue = gbEl("gbArenaQueueState");
+      if (!gbRequestId) queue.textContent = pending ? `${pending} sahne · ${data.directorPausedAt ? "Duraklatıldı" : "Oynatılıyor veya sırada"}` : "Sahneler tamamlandı.";
+    }
+    async function gbRecentScenes(id) {
+      const events = gbCollection("events"), filter = where("matchId","==",id);
+      let rows;
+      try { rows = (await getDocs(query(events,filter,orderBy("revision","desc"),limit(8)))).docs.map(snap=>snap.data()); }
+      catch (error) {
+        if (!gloIndexUnavailable(error)) throw error;
+        rows = (await getDocs(query(events,filter,limit(75)))).docs.map(snap=>snap.data()).filter(row=>row.kind==="scene");
+      }
+      if (!isAdmin || gbMatch?.id !== id) return;
+      gbCommandLog = [...new Map([...gbCommandLog,...rows].map(row=>[row.id,row])).values()].sort((a,b)=>b.revision-a.revision).slice(0,8);
+      gbEl("gbArenaCommandLog").innerHTML = gbCommandLog.map(row=>`<li>${gbEsc(row.summary)}</li>`).join("");
+    }
+    async function gbSubmitRequest(command,matchId = null,details = null) {
+      const session = gbSession();
+      gbAssert(isAdmin,"Direktör komutu yöneticiye aittir.");
+      const text = gbText(command,500,"Komut");
+      const intent = gloIntent(session.user,"globots-director",JSON.stringify([matchId,text,details]));
+      const ref = gbRef("events",`request_${intent.id}`);
+      await runTransaction(gbDb,async tx => {
+        const prior = await tx.get(ref);
+        session.guard();
+        if (!prior.exists()) tx.set(ref,{kind:"request",matchId,command:text,details,status:"pending",author:session.key,createdAt:serverTimestamp()});
+      });
+      intent.clear();
+      if (!gbIsOpen()) return;
+      gbRequestStop?.();
+      gbRequestId = ref.id;
+      gbRequestStop = managedSnapshot("globots",ref,snap => {
+        const row = snap.data();
+        if (!row || gbRequestId !== ref.id) return;
+        const label = {pending:"Bekliyor",processing:"İşleniyor",complete:"Tamamlandı",rejected:"Hata oluştu"}[row.status] || row.status;
+        const message = row.summary ? `${label} · ${row.summary}` : label;
+        gbEl("gbDirectorFeedback").textContent = message;
+        if (gbPage === "arena") { gbEl("gbArenaQueueState").textContent = message; gbStatus(message,row.status === "rejected"); }
+        if (["complete","rejected"].includes(row.status)) { gbRequestStop?.(); gbRequestStop = null; gbRequestId = ""; }
+      },error => gbStatus(gbPermission(error),true));
+    }
+    function gbOnAction(event) {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const page = button.dataset.gbPage, edit = button.dataset.gbEdit, find = button.dataset.gbFind, repair = button.dataset.gbRepair;
+      if (page) void gbNavigate(page);
+      if (edit) gbOpenBuilder(edit);
+      if (find) { void gbNavigate("matchmaking"); gbEl("gbQueueForm").elements.robot.value = find; }
+      if (repair) void gbDo("repair",button,async () => { const message = await gbRepairRobot(repair); await gbRefreshGarage(); return message; });
+      if (button.dataset.gbBuy) {
+        const [kind,id] = button.dataset.gbBuy.split(":");
+        void gbDo("purchase",button,async () => { await gbBuyAsset(kind,id); gbRenderModules(); });
+      }
+      if (button.dataset.gbRemove) {
+        const slot = button.dataset.gbRemove;
+        delete gbEditParts[slot]; gbEl("gbBuildForm").elements[slot].value = ""; gbPaintBlueprint();
+      }
+      if (button.dataset.gbRoom) { gbDirectorMatch = button.dataset.gbRoom; gbOpenMatch(gbDirectorMatch); }
+      if (button.hasAttribute("data-gb-result-hide")) gbEl("gbResult").hidden = true;
+      if (button.hasAttribute("data-gb-arena-repair")) {
+        const side = gbPerspective().left, player = gbMatch?.players?.[side];
+        if (player?.key === gpDocId(currentUser)) void gbDo("repair",button,async session => {
+          await gbReleaseToken(session,player.robotId,player.hold);
+          return gbRepairRobot(player.robotId);
+        });
+      }
+    }
+    function gbInit() {
+      gbEl("gbOpen").addEventListener("click",()=>void gbOpenPanel());
+      gbEl("gbPanel").addEventListener("cancel",event => { event.preventDefault(); gbClosePanel(); });
+      gbEl("gbPanel").addEventListener("click",gbOnAction);
+      gbEl("gbClose").addEventListener("click",()=>gbClosePanel());
+      gbEl("gbHome").addEventListener("click",()=>void gbNavigate(isAdmin ? "director" : "garage"));
+      gbEl("gbCatalogRefresh").addEventListener("click",event=>void gbDo("catalog",event.currentTarget,async()=>{await gbLoadCatalog(true);gbRenderShop();}));
+      gbEl("gbHistoryRefresh").addEventListener("click",event=>void gbDo("history",event.currentTarget,gbReadHistory));
+      gbEl("gbDirectorCheck").addEventListener("click",event=>void gbDo("director",event.currentTarget,gbReadDirector));
+      gbEl("gbShopType").addEventListener("change",gbRenderShop);
+      gbEl("gbBuildForm").addEventListener("input",event=>{
+        const slot = event.target.dataset.gbSlot;
+        if (slot) {
+          const match = gbPartOptions(slot).find(row => row.value === event.target.value);
+          if (match) gbEditParts[slot] = {...match.part,...(match.asset ? {asset:match.asset} : {})};
+          else delete gbEditParts[slot];
+        }
+        gbPaintBlueprint();
+      });
+      gbEl("gbBuildForm").addEventListener("submit",event=>{
+        event.preventDefault();
+        const input = event.currentTarget.elements;
+        void gbDo("build",event.submitter,async()=>{
+          const selected = gbModuleOptions(gbEditId).find(item => item.asset === input.module.value);
+          const id = await gbWriteRobot({name:input.robotName.value,parts:gbEditParts,color:input.color.value,
+            eyes:input.eyes.value,scale:Number(input.scale.value),...gbVisualFields(gbState.robotRows.get(gbEditId))},gbEditId,selected,gbEditVersion);
+          await gbRefreshGarage();
+          await gbNavigate("garage");
+          return `${gbState.robotRows.get(id)?.name || "Robot"} kaydedildi.`;
+        });
+      });
+      gbEl("gbQueueForm").addEventListener("submit",event=>{
+        event.preventDefault();
+        const id = event.currentTarget.elements.robot.value;
+        void gbRequestLandscape();
+        void gbDo("queue",event.submitter,async()=>{
+          const result = await gbJoinQueue(id);
+          if (result.matchId) gbOpenMatch(result.matchId);
+        });
+      });
+      gbEl("gbCancelQueue").addEventListener("click",event=>void gbDo("queue",event.currentTarget,gbCancelQueue));
+      gbEl("gbDirectorForm").addEventListener("submit",event=>{
+        event.preventDefault(); const form = event.currentTarget;
+        void gbDo("command",event.submitter,async()=>{await gbSubmitRequest(form.elements.command.value,gbDirectorMatch || null);form.reset();});
+      });
+      gbEl("gbPreviewForm").addEventListener("submit",event=>{
+        event.preventDefault();
+        const {model,animation} = event.currentTarget.elements;
+        void gbDo("preview",event.submitter,()=>gbShowDirectorPreview(model.value,animation.value));
+      });
+      gbEl("gbReplay").addEventListener("click",event=>void gbDo("replay",event.currentTarget,gbReplayDirector));
+      gbEl("gbArenaCommand").addEventListener("click",()=>{gbEl("gbArenaDirect").hidden = false;gbEl("gbArenaCommandForm").elements.command.focus();});
+      gbEl("gbBackToStage").addEventListener("click",()=>{gbEl("gbArenaDirect").hidden = true;});
+      gbEl("gbArenaCommandForm").addEventListener("submit",event=>{
+        event.preventDefault();const form = event.currentTarget;
+        void gbDo("command",event.submitter,async()=>{await gbSubmitRequest(form.elements.command.value,gbMatchId);form.reset();gbEl("gbArenaDirect").hidden = true;});
+      });
+      gbEl("gbFinishRequest").addEventListener("click",event=>{
+        const field = gbEl("gbArenaCommandForm").elements.command;
+        void gbDo("command",event.currentTarget,async()=>{
+          const context = field.value.trim();
+          gbAssert(context,"Kazananı veya beraberliği ve istenen son animasyonu yaz.");
+          await gbSubmitRequest(`Maçı bitir. ${context}`,gbMatchId,{kind:"finish"});
+          gbEl("gbArenaDirect").hidden = true;
+        });
+      });
+      gbEl("gbArenaExit").addEventListener("click",()=>{
+        if (gbMatch?.status === "active") return;
+        gbStopArena();
+        void gbNavigate(isAdmin ? "director" : "garage");
+      });
+    }
+
     gloInitFiles20();
     gloInitPanelReadManagement();
     coInit();
     coInitChat();
+    gbInit();
     document.getElementById("adminTicketDeleteForm").addEventListener("submit", deleteAdminTicket);
     document.getElementById("renameAccountBtn").addEventListener("click",()=>void renameAccount());
     document.getElementById("opAccountBtn").addEventListener("click",()=>void createOpAccount());
