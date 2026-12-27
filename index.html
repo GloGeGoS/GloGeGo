@@ -333,6 +333,7 @@ GloGeGo APEX integration / deployment notes:
     .co-square[data-source="true"]::before { position:absolute; width:6px; height:6px; bottom:5px; right:5px; border-radius:50%; background:#8adeff; box-shadow:0 0 0 1px #20364a; content:""; pointer-events:none; }
     .co-square[data-selected="true"] { z-index:1; box-shadow:inset 0 0 0 3px #afe7ff; }
     .co-board .co-square[data-target="true"] { background:linear-gradient(140deg,#62b883,#378658); box-shadow:inset 0 0 0 3px #b3f8c6; color:#0f3824; }
+    .co-board .co-square[data-swap="true"] { background:#426991; box-shadow:inset 0 0 0 3px #a5d6ff; }
     .co-square[data-target="true"]::after { position:absolute; width:20%; aspect-ratio:1; background:#c5fbd6; border:1px solid #245b37; border-radius:50%; box-shadow:0 1px 4px #15342388; content:""; pointer-events:none; }
     .co-square[data-target="true"][data-piece]:not([data-piece=""])::after { width:76%; border:3px solid #cbffdc; background:transparent; box-shadow:0 0 0 2px #215f37; }
     .co-square[data-check="true"] { background:radial-gradient(ellipse,#dd756e,#a7434a); box-shadow:inset 0 0 0 3px #ffc8aa; }
@@ -18224,7 +18225,47 @@ class Chess {
       }
     }
 
-return {Chess,KingCaptureChess,DEFAULT_POSITION};
+    // Free play uses coordinates directly. Older move tokens retain their original semantics.
+    class FreeChess extends KingCaptureChess {
+      isCheck() { return false; }
+      moves({verbose=false,square}={}) {
+        const result = [], color = this.turn();
+        if (this._kings.w === EMPTY || this._kings.b === EMPTY) return result;
+        for (const from of square ? [square] : Object.keys(Ox88)) {
+          const source = this.get(from);
+          if (source?.color !== color) continue;
+          for (const to of Object.keys(Ox88)) {
+            if (to === from) continue;
+            const target = this.get(to), swap = target?.color === color;
+            const options = source.type === PAWN && to[1] === (color === WHITE ? "8" : "1") ? ["q","r","b","n"] : [undefined];
+            for (const promotion of options) {
+              result.push(verbose ? {from,to,color,piece:source.type,swap,captured:swap ? undefined : target?.type,promotion} : from+to+(promotion || ""));
+            }
+          }
+        }
+        return result;
+      }
+      move({from,to,promotion,legacy=false}) {
+        if (legacy) return super.move({from,to,promotion});
+        const move = this.moves({verbose:true,square:from}).find(m => m.from === from && m.to === to && m.promotion === promotion);
+        if (!move) throw Error("Geçersiz serbest hamle.");
+        const a = Ox88[from], b = Ox88[to], target = this._board[b];
+        if (move.swap) this._board[a] = target;
+        else delete this._board[a];
+        this._board[b] = {color:move.color,type:promotion || move.piece};
+        if (move.piece === KING) this._kings[move.color] = b;
+        if (target?.type === KING) this._kings[target.color] = move.swap ? a : EMPTY;
+        this._castling = {w:0,b:0};
+        this._epSquare = EMPTY;
+        this._halfMoves = move.captured || move.piece === PAWN ? 0 : this._halfMoves+1;
+        if (move.color === BLACK) this._moveNumber++;
+        this._turn = move.color === WHITE ? BLACK : WHITE;
+        move.san = from+(move.swap ? "↔" : move.captured ? "×" : "→")+to+(promotion ? "="+promotion.toUpperCase() : "");
+        move.isEnPassant = move.isKingsideCastle = move.isQueensideCastle = () => false;
+        return move;
+      }
+    }
+return {Chess,KingCaptureChess,FreeChess,DEFAULT_POSITION};
     })();
     const co = id => document.getElementById(id);
     const coIcon = "⬡";
@@ -18237,7 +18278,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
     const coGpIsNonRedeemable = false;
     const coLossPenalty = 500;
     const coTermsVersion = 2;
-    const coKingCaptureRules = 2;
+    const coKingCaptureRules = 2, coFreeRules = 3;
     let coMatch = null, coMatchId = "", coMatchStop = null, coStopLists = [], coStopNotes = [], coRooms = new Map(), coNotes = {};
     let coBoardChoice = "", coPromotionMove = null, coAwaitingMove = null, coResultReviewed = false;
     let coAudioUrl = "", coBoardCache = null, coLastRendered = null;
@@ -18357,7 +18398,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
           tx.set(match,{
             whiteName:user,blackName:opponent.name,whiteKey:gpDocId(user),blackKey:opponent.id,
             players:{w:{id,name:chosen.name}},mode,termsVersion:coTermsVersion,lossPenalty:penalty,accepted:{w:true,b:false},
-            status:"pending",rulesVersion:coKingCaptureRules,ply:0,history:{},turn:"w",theme:coBoardTheme(intent.id),createdAt:serverTimestamp()
+            status:"pending",rulesVersion:coFreeRules,ply:0,history:{},turn:"w",theme:coBoardTheme(intent.id),createdAt:serverTimestamp()
           });
         });
       } catch (err) { if (!err.code) intent.clear(); throw err; }
@@ -18396,6 +18437,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
       return Object.keys(match.history || {}).sort((a,b) => Number(a)-Number(b)).flatMap(key => match.history[key].match(/.{5}/g) || []);
     }
     function coRulesFor(match) {
+      if (["active","pending"].includes(match.status) && [1,2,3].includes(match.rulesVersion ?? 1)) return coFreeRules;
       if (match.rulesVersion != null) return match.rulesVersion;
       return ["active","pending"].includes(match.status) ? coKingCaptureRules : 1;
     }
@@ -18404,10 +18446,10 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
     }
     function coReplay(match,useCache = true) {
       const rules = coRulesFor(match);
-      gloRequire(rules === 1 || rules === coKingCaptureRules,"Bu maçın kural sürümü desteklenmiyor.");
+      gloRequire(rules === 1 || rules === coKingCaptureRules || rules === coFreeRules,"Bu maçın kural sürümü desteklenmiyor.");
       const key = `${match.id || coMatchId}:${rules}:${match.ply}:${Object.values(match.history || {}).at(-1) || ""}`;
       if (useCache && coBoardCache?.key === key) return coBoardCache;
-      const game = rules === coKingCaptureRules ? new CoChess.KingCaptureChess() : new CoChess.Chess();
+      const game = rules === coFreeRules ? new CoChess.FreeChess() : rules === coKingCaptureRules ? new CoChess.KingCaptureChess() : new CoChess.Chess();
       const positions = new Map();
       const count = () => {
         const position = coPositionKey(game);
@@ -18418,7 +18460,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
       let repeats = count();
       const tokens = coMoveTokens(match), history = [];
       for (const token of tokens) {
-        const move = game.move({from:token.slice(0,2),to:token.slice(2,4),...(token[4] !== "-" ? {promotion:token[4]} : {})});
+        const move = game.move({from:token.slice(0,2),to:token.slice(2,4),legacy:/^[-qrbn]$/.test(token[4]),promotion:["-","~"].includes(token[4]) ? undefined : token[4].toLowerCase()});
         history.push(move);
         repeats = count();
       }
@@ -18428,7 +18470,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
     function coDrawClaim(board) { return board.repeats >= 3 || board.halfMoves >= 100; }
     function coGameResult(board,move) {
       const game = board.game;
-      if (board.rules === coKingCaptureRules) {
+      if (board.rules === coKingCaptureRules || board.rules === coFreeRules) {
         if (move.captured === "k") return {type:"win",winner:move.color,reason:"Şah alındı"};
         if (!game.moves({verbose:true}).length) return {type:"draw",reason:"Oynanabilir hamle yok"};
       } else {
@@ -18451,7 +18493,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
     async function coPlayMove(id,revision,attempt,guard) {
       gloRequire(isAdmin,"Hamleyi yalnızca maç operatörü uygulayabilir.");
       const ref = coMatchRef(id);
-      const token = `${attempt.from}${attempt.to}${attempt.promotion || "-"}`;
+      const token = `${attempt.from}${attempt.to}${attempt.promotion?.toUpperCase() || "~"}`;
       return runTransaction(db,async tx => {
         const match = (await tx.get(ref)).data();
         guard();
@@ -18459,7 +18501,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
         gloRequire(match?.status === "active" && match.ply === revision && match.accepted?.w && match.accepted?.b,"Maç değişti. Güncel tahtadan bir hamle seç.");
         const board = coReplay({...match,id},false);
         let move;
-        try { move = board.game.move(attempt); } catch { throw Error("Bu hamle satranç kurallarına uygun değil."); }
+        try { move = board.game.move(attempt); } catch { throw Error("Sırası gelen renkten bir taş ve farklı bir hedef seç."); }
         gloRequire(move.promotion === (attempt.promotion || undefined),"Bu taş için terfi seçilemez.");
         const result = coGameResult(board,move);
         const history = {...match.history}, page = String(Math.floor(revision/coPlyGroupSize));
@@ -18558,6 +18600,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
         element.animate([{transform:`translate(${dx}px,${dy}px) scale(.98)`},{transform:"translate(0,0) scale(1)"}],{duration:240,easing:"cubic-bezier(.18,.74,.26,1)"}).finished.catch(()=>{}).finally(() => { delete target.dataset.moving; });
       };
       slide(toSquare.querySelector("svg"),toSquare,from.x-to.x,from.y-to.y);
+      if (move.swap) slide(coSquare(move.from).querySelector("svg"),coSquare(move.from),to.x-from.x,to.y-from.y);
       if (move.isKingsideCastle() || move.isQueensideCastle()) {
         const rank = move.from[1], kingSide = move.isKingsideCastle();
         const rook = coSquare((kingSide ? "f" : "d")+rank);
@@ -18592,12 +18635,13 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
           cell.firstElementChild.innerHTML = piece ? coPiece(piece.type,piece.color) : "";
           cell.dataset.piece = code;
         }
-        cell.setAttribute("aria-label",`${square}${piece ? `, ${coLabels[piece.color]} ${coNames[piece.type]}` : ""}${targets.has(square) ? ", yasal hedef" : ""}`);
+        cell.setAttribute("aria-label",`${square}${piece ? `, ${coLabels[piece.color]} ${coNames[piece.type]}` : ""}${targets.has(square) ? sources.has(square) ? ", yer değiştir" : ", hedef" : ""}`);
         cell.dataset.selected = String(square === coBoardChoice);
         cell.setAttribute("aria-pressed",cell.dataset.selected);
         cell.dataset.last = String(last?.from === square || last?.to === square);
         cell.dataset.check = String(inCheck && piece?.color === board.game.turn() && piece.type === "k");
         cell.dataset.target = String(targets.has(square));
+        cell.dataset.swap = String(targets.has(square) && sources.has(square));
         cell.dataset.muted = String(playable && !!coBoardChoice && square !== coBoardChoice && !targets.has(square));
         cell.dataset.source = String(sources.has(square) && !targets.has(square));
         cell.disabled = !sources.has(square) && !targets.has(square);
@@ -18922,7 +18966,7 @@ return {Chess,KingCaptureChess,DEFAULT_POSITION};
       co("coOfferDraw").disabled = match.drawOffer === owner;
       co("coOfferDraw").textContent = match.drawOffer === owner ? "Beraberlik önerildi" : match.drawOffer ? "Beraberliği kabul et" : "Beraberlik öner";
       coToggle("coClaimDraw",active && coDrawClaim(board));
-      co("coMoveHint").textContent = coPromotionMove ? "Terfi taşı seç" : coBoardChoice ? "Yeşil kareye dokun" : "Taş seç";
+      co("coMoveHint").textContent = coPromotionMove ? "Terfi taşı seç" : coBoardChoice ? "Hedef seç · Kendi taşınla yer değiştir" : "Serbest hamle · Taş seç";
       co("coClearSquare").disabled = !coBoardChoice || locked;
       coRenderPromotion();
       coRenderBoard(match,board,side);
