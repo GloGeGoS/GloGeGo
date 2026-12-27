@@ -3586,8 +3586,8 @@ GloGeGo APEX integration / deployment notes:
       <form id="coCreateForm" class="co-card">
         <h3>Yapay zekâ oluştur</h3>
         <label>Yapay zekâ adı<input name="modelName" class="gp-input" required maxlength="52" autocomplete="off"></label>
-        <label>.glo dosyası<input name="modelFile" type="file" class="gp-input" accept=".glo" required></label>
-        <small>Yalnızca dosya adı kaydedilir. Boş .glo dosyaları kabul edilir.</small>
+        <label>Model dosyası<input name="modelFile" type="file" class="gp-input" required></label>
+        <small>Yalnızca dosya adı kaydedilir. Tüm dosya türleri kabul edilir.</small>
         <label>Oluşturma ücreti<select name="currency" class="gp-input"><option value="UP">10 UP</option><option value="GP">12.000 GP</option></select></label>
         <button class="btn" type="submit">Öde ve oluştur</button>
       </form>
@@ -18293,7 +18293,7 @@ return {Chess,KingCaptureChess,FreeChess,DEFAULT_POSITION};
     }
     function coFileName(file) {
       const name = file?.name;
-      gloRequire(typeof name === "string" && name.slice(-4).toLowerCase() === ".glo","Adı .glo ile biten bir dosya seç.");
+      gloRequire(typeof name === "string" && name.length > 0,"Bir dosya seç.");
       return name;
     }
     async function coCreateModel(user,name,fileName,currency,guard) {
