@@ -4,19 +4,20 @@ GloGeGo account / usage quota update:
 - Username aliases reserve old names; root username stays the storage identity. Current login name is checked against activeLoginKey.
 - Existing Firestore rules need real authenticated ownership/admin validation. This HTML retains the legacy client-only login and cannot enforce secure admin or quota access by itself.
 - Usage quota uses a 24-hour Firestore-backed window with plan capacity in points and model-specific costs. The visible remaining percentage is always 0–100. Old numeric quotaUsed values are retained as points until the next reset. Existing store stock is shared.
-- settings/chatStatus stores quotaCapacities and modelQuotaOverrides. Successful messages and usage charges share a batch; cross-device enforcement requires authoritative rules/backend. Quota refresh is event-driven (login, visible return, expiry); no background service is included. Security rules must enforce request.time and authenticated ownership.
-- Clock validation is bounded by timeouts, with manual retry and explicit permission errors. Legacy saved APEX capacity of 90000 is mapped to 15000 until admin saves v4 settings.
+- settings/chatStatus stores quotaCapacities and modelQuotaOverrides. Successful messages and usage charges share a batch; cross-device enforcement requires authoritative rules/backend. Quota refresh is event-driven (login, visible return, expiry); no background quota polling is needed. Security rules must enforce request.time and authenticated ownership.
+- Clock validation is bounded by timeouts, with manual retry and explicit permission errors. 
 - OP account writes are atomic; max 400 catalog entries, subject to Firestore request-size limits; hard-deleted products are not recoverable.
-GloGeGo APEX integration / deployment notes:
+GloGeGo integration / deployment notes:
 - Firebase project configuration and original account system are preserved.
 - New paths: apexMembers/{user}, apexCodes/{code}, apexCodeClaims/{claim},
-  settings/chatStatus.liveStatuses; optional
+  goplusMembers, goplusCodes, goplusCodeClaims, gloRooms/*/entries, gloProjects/*/topics/*/entries,
+  settings/chatStatus.{liveStatuses,goPreview,ticketFeatures}; optional
   workshopFiles/{id}/chunks/{n}, workshopDeliveryFiles/{id}/chunks/{n}.
 - Existing Firestore Security Rules must authorize these paths and validate
   memberships, admin status edits, balances and atomic ownership transfers.
   Client-side guards and transactions are not a substitute for server rules.
 - No external AI endpoint exists in the source: model replies are authored by
-  the admin; the dual reply editor stores both headings in one chat message.
+  the admin. Two or three model responses are grouped in one message.
 - Status updates do not create messages or listeners; each successful status
   mutation still incurs a Firestore write and active listeners incur reads.
 - Free quota depends on actual activity across the entire Firebase project;
@@ -111,7 +112,8 @@ GloGeGo APEX integration / deployment notes:
     @keyframes glo-look-shimmer { 45% { filter:brightness(1.23); } }
     @media(prefers-reduced-motion:reduce) { [data-look-shine], [data-look-effect="pulse"] { animation:none; } }
 </style>
-  <title>GloGeGo | APEX</title>
+<title>GloGeGo | Go+</title>
+<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#0b101b">
   <style>
     #gbPanel { --gb-bg:#12191d; --gb-surface:#1c2529; --gb-line:#3a484b; --gb-ink:#eff1e9; --gb-muted:#a2b2b3; --gb-accent:#ff955e; --gb-cyan:#80cfcb; color-scheme:dark; position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; border:0; padding:0; color:var(--gb-ink); background:var(--gb-bg); font-family:system-ui,sans-serif; overflow:hidden; }
     #gbPanel[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr); }
@@ -2403,6 +2405,120 @@ GloGeGo APEX integration / deployment notes:
 @media(max-width:600px){.gs-panel{padding:16px;border-radius:15px}#liveArea{padding:0 8px;max-height:30dvh}#liveAdminBar{gap:4px}#liveAdminBar button{min-height:36px}.model-card-row{min-width:0;flex-wrap:wrap}.model-card-info{min-width:0}.model-card-name{overflow-wrap:anywhere}#activeModelNameTxt{overflow-wrap:anywhere}#dualReplyPanel textarea{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.apex-frame,.apex-message.message-animated,.live-dots i,:root[data-ultra-theme] body{animation:none!important}}
 .hidden{display:none!important}
+/* Go+ */
+body{--nxa:#6be8ed;--nxb:#c8abff;--nxp:45%;--nxs:6s}
+body.nxPlus{--nxHalo:color-mix(in srgb,var(--nxa) var(--nxp),transparent)}
+#goBrand{white-space:nowrap}
+#openProjects,#openGloRoom{background:#172d35;color:#95efe4;border-color:#275e63}
+#openGloRoom{background:#23203a;color:#d2c7ff;border-color:#494164}
+body.nxPlus:not([data-nx-mode=off]).nxlogo #goBrand,.nxSample b{background:linear-gradient(105deg,var(--nxa),#fff,var(--nxb),var(--nxa));background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 7px var(--nxHalo))}
+body[data-nx-mode=flow].nxlogo #goBrand,body[data-nx-mode=flow] .nxSample b{animation:nxFlow var(--nxs) linear infinite alternate}
+body[data-nx-mode=pulse].nxlogo #goBrand,body[data-nx-mode=pulse] .nxSample b{animation:nxPulse var(--nxs) ease-in-out infinite}
+@keyframes nxFlow{to{background-position:100% 50%}}
+@keyframes nxPulse{50%{filter:drop-shadow(0 0 1px var(--nxHalo));opacity:.73}}
+body.nxPlus:not([data-nx-mode=off]).nxoutline :is(.composer-box,#nxCompose), body.nxPlus:not([data-nx-mode=off]).nxchat :is(.bubble.me,.nxMe),body.nxPlus:not([data-nx-mode=off]).nxpill .nxGoPill{border-color:var(--nxa)!important;box-shadow:0 0 12px var(--nxHalo),inset 0 0 10px color-mix(in srgb,var(--nxHalo) 30%,transparent)!important}
+body.nxPlus:not([data-nx-mode=off]).nxchat .bubble:not(.me){border-left:2px solid var(--nxb)}
+.nxGoBubble{border-color:#5cd7df!important}
+.nxGoPill{color:#bdf7ff;background:#113644}
+.nxSample{padding:24px;background:#080e19;border-radius:14px;text-align:center}
+.nxSample b{font-size:27px;font-weight:900}
+.nxSample small{color:var(--nxa);padding-left:9px;vertical-align:super}
+.nxColors,.nxSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nxSettings label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;padding:7px}
+.nxSettings input{accent-color:var(--nxa);max-width:100%}
+.nxColors button{font-size:13px;border:1px solid #394155;border-radius:9px;background:#121826;color:white;text-align:left;padding:10px;cursor:pointer}
+.nxColors button:before{content:"";display:inline-block;width:11px;height:11px;border-radius:100%;background:linear-gradient(120deg,var(--c),var(--d));margin-right:7px}
+.nxTicket{--tc:#94c7ff;display:flex;flex-direction:column;min-width:0;align-self:stretch;gap:15px;padding:18px;border:1px solid color-mix(in srgb,var(--tc) 32%,#18253b);background:linear-gradient(155deg,color-mix(in srgb,var(--tc) 10%,#111725),#101725 72%);border-radius:17px}
+.nxTicket[data-ticket=ultra]{--tc:#bd9eff}.nxTicket[data-ticket=apex]{--tc:#ffc274}.nxTicket[data-ticket=goplus]{--tc:#67ecde}
+.nxTicketHead{color:var(--tc);font-weight:800;font-size:20px;letter-spacing:-.4px}
+.nxTicketHead small{display:block;color:#c2cde0;font-size:13px;font-weight:500;margin:6px 0;letter-spacing:0}
+.nxFeatures{display:grid;gap:9px;align-content:start;flex:1;font-size:13px;line-height:1.48;color:#e3eafa;overflow-wrap:anywhere}
+.nxFeatures>div{padding-left:13px;position:relative}
+.nxFeatures>div:before{content:"";background:var(--tc);width:5px;height:5px;position:absolute;top:7px;left:0;border-radius:50%}
+.nxAct{display:flex;gap:7px;align-items:center;min-width:0}
+.nxAct input{min-width:0;flex:1}.nxAct .btn{width:auto;flex:none;font-size:12px;padding:11px}
+.nxTicket .btn{background:var(--tc);color:#071424;border:none}.nxTicket .msg:empty{display:none}
+#featureRows{display:grid;gap:7px}
+#nxEtaForm:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;margin:4px 0;align-items:center}
+#nxEtaForm input,#nxEtaForm button{color-scheme:dark;color:#d5e1f3;background:#162238;border:1px solid #394862;font:inherit;font-size:12px;padding:6px 9px;border-radius:8px;min-width:0}
+#nxEta{color:#a8eadb;padding:6px;font-size:13px}
+#nxHub{color-scheme:dark;box-sizing:border-box;width:min(890px,95vw);height:min(820px,92dvh);max-width:none;max-height:none;padding:0;border:1px solid #33405a;border-radius:22px;color:#edf4ff;background:#0e1521;overflow:hidden;margin:auto;box-shadow:0 20px 80px #02040ab0}
+#nxHub::backdrop{background:#050811c9}
+#nxShell{height:100%;display:flex;flex-direction:column;min-width:0}
+#nxHub header{padding:14px 19px;display:flex;gap:13px;align-items:center;border-bottom:1px solid #2a354a;background:#121c2c}
+#nxHeading{font-size:19px;letter-spacing:-.45px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nxHub [hidden],#nxThird[hidden],#nxEta[hidden],#nxEtaForm[hidden]{display:none!important}
+#nxHub :is(button,input,textarea,select){font:inherit;font-size:14px;color:#eef4ff;border-radius:11px;border:1px solid #344159;box-sizing:border-box;min-width:0;max-width:100%;padding:11px 13px;background:#0a111d}
+#nxHub :is(button,input,textarea,select):focus-visible{outline:2px solid #78e1cf;outline-offset:1px}
+#nxHub button{background:#20314a;cursor:pointer;font-weight:600;min-height:37px}
+#nxHub button.nxPrimary{background:#85e6d7;color:#082623;border-color:transparent}
+#nxHub button:hover{filter:brightness(1.12)}
+#nxHub button:disabled{opacity:.6;cursor:progress}
+#nxBody{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+#nxHub :is(p,small){color:#a4b5d0;font-size:13px;line-height:1.6}
+.nxPage{width:100%;max-width:760px;align-self:center;padding:28px;overflow-y:auto}
+#nxHub h2{margin:8px 0 18px;font-size:22px;letter-spacing:-.45px}
+.nxLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nxLine :is(input,select){flex:1 1 126px}
+#nxRows{display:grid;gap:10px;margin:21px 0}
+#nxHub article{border:1px solid #2a374b;border-radius:15px;background:#161f2e;padding:15px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#nxHub article>div{min-width:0;overflow-wrap:anywhere}
+#nxHub article strong{display:block;margin-bottom:4px}
+#nxHub details{margin:10px 0 18px}
+#nxHub summary{cursor:pointer;color:#a4d5ff;font-size:13px}
+#nxHub details form{margin-top:10px}
+.nxKicker{margin-bottom:10px;color:#98bed2}
+.nxMeta{padding:10px 21px 0;border-bottom:1px solid #29374c;max-height:30%;overflow:auto}
+.nxState{font-size:12px;display:inline-block;color:#a6ebdd;background:#153630;border-radius:8px;padding:4px 9px;margin-right:8px}
+#nxHistory{overflow:auto;flex:1;min-height:0;padding:16px 21px}
+#nxStream{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+#nxStream p{align-self:center;margin-top:32px}
+#nxEarlier{display:block;margin:0 auto 15px}
+.nxMsg{max-width:87%;box-sizing:border-box;background:#1c2839;border-radius:4px 16px 16px 16px;border:1px solid #2e3b51;padding:12px 16px;overflow-wrap:anywhere}
+.nxMsg.nxMe{background:#14302f;border-color:#295651;align-self:flex-end;border-radius:16px 4px 16px 16px}
+.nxMsg b,.nxModelTag{display:block;color:#91e6da;font-size:13px;margin-top:8px}
+.nxContent{white-space:pre-wrap;line-height:1.55;font-size:14px;margin-top:6px}
+#nxStream button{font-size:12px;min-height:26px;padding:5px 8px;margin-top:8px}
+#nxCompose{max-height:48%;padding:12px;background:#121e31;border:1px solid #34435b;margin:8px 18px 15px;border-radius:17px;overflow:auto}
+#nxModels:not(:empty){font-size:13px;color:#b4cae7;overflow-wrap:anywhere;margin-bottom:9px}
+#nxModels select{flex:1 1 0;padding:8px;font-size:13px}
+#nxInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:7px;margin-bottom:8px}
+#nxInputs label{display:grid;gap:4px;font-size:12px;color:#a5e4db;min-width:0;overflow-wrap:anywhere}
+#nxInputs textarea{resize:vertical;width:100%;min-height:54px;line-height:1.45}
+#nxCost{flex:1}
+#nxNote:not(:empty){padding:9px 18px;font-size:13px;color:#ffd6a0;overflow-wrap:anywhere}
+@media(min-width:1200px){#plusPanel .plus-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:680px){
+ #nxHub{width:100vw;height:100dvh;border:none;border-radius:0}
+ #nxHub header,.nxPage,#nxHistory{padding:13px}
+ #nxCompose{margin:6px 9px max(9px,env(safe-area-inset-bottom));padding:9px}
+ #nxHub input,#nxHub textarea{font-size:16px}
+ #nxModels .nxLine{gap:4px}#nxModels select{padding:8px 4px;font-size:12px}
+ #nxInputs{grid-template-columns:1fr}.nxMsg{max-width:95%}
+ .nxColors button{padding:8px 5px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#goBrand,.nxSample b{animation:none!important}}
+#nxHub #nxFinder{font-size:13px;min-height:32px;flex-shrink:0;padding:7px 12px;margin:10px 18px 0;background:#101b2b}
+#openGloRoom.nxInviteAlert{border-color:#bc9bff;color:#fff}
+.nxAnswer{margin-top:13px;border-top:1px solid #8193b54f;padding:10px 0 0}
+.nxAnswer strong{display:block;color:#86dacf;font-size:14px;margin-bottom:6px}
+#nxPreviewPanel label{display:flex;gap:9px;align-items:center}
+#nxPreviewPanel input[type=checkbox],#nxStyles input[type=checkbox]{width:17px;height:17px;accent-color:#83e1d1}
+.nxSettings label:has(input[type=checkbox]){display:grid;grid-template-columns:1fr 17px}
+#nxHub .nxMeta small{display:inline-block}
+#nxHub .nxMeta details[open]{padding-bottom:8px}
+@media(max-width:680px){#nxHub #nxFinder{margin:8px 9px 0}}
+@media(max-width:680px){
+ .chat .composer-top{grid-template-columns:minmax(0,1fr) 142px}
+ .chat .composer-top .button-stack>button{padding-inline:1px}
+ .chat .composer-bottom .active-model-chip{max-width:63vw}
+ .chat .composer-top textarea#messageInput{padding:8px}
+ .chat .head-badges{min-width:0}
+}
+.nxProjectTitle{font-size:12px;color:#a6bed2;line-height:1.4;margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#nxHub #nxRows .nxState{margin-top:6px}
+.nxTicketHead small{line-height:1.4}
+
 </style>
 </head>
 <body>
@@ -2441,7 +2557,7 @@ GloGeGo APEX integration / deployment notes:
         <main class="chat">
           <div class="chat-head">
             <div class="head-left">
-              <div class="who">GloGeGo</div>
+<div class="who" id="goBrand">GloGeGo</div>
               <div class="head-badges">
                 <span id="userPill" class="pill"></span>
                 <span id="gpPill" class="gp-pill hidden"></span>
@@ -2454,7 +2570,8 @@ GloGeGo APEX integration / deployment notes:
             </div>
 
             <div class="top-actions">
-              <button id="proChatBtn" class="live-btn hidden" style="background:#4c1d95; border-color:#7c3aed; color:#f3e8ff;">PRO / ULTRA Sohbet</button>
+<button id="openProjects" class="live-btn hidden" type="button">Projects</button>
+<button id="openGloRoom" class="live-btn" type="button">GloRoom</button>              <button id="proChatBtn" class="live-btn hidden" style="background:#4c1d95; border-color:#7c3aed; color:#f3e8ff;">Pro Sohbet</button>
               <button id="plusBtn" class="live-btn">Tickets</button>
               <button id="gpBtn" class="live-btn">GP Mağaza</button>
               <button id="coOpen" class="live-btn" type="button">Co</button>
@@ -2489,69 +2606,73 @@ GloGeGo APEX integration / deployment notes:
             </div>
           </section>
 
-          <!-- TICKETS (PLUS / PRO) PANELİ -->
+          <!-- TICKETS PANELİ -->
           <section id="plusPanel" class="plus-panel hidden">
             <div class="plus-card">
               <div class="plus-head">
                 <div>
                   <div class="plus-title">GloGeGo Tickets</div>
-                  <div id="plusStatusText" class="plus-status">Plus, PRO ve ULTRA durumunu burada görürsün.</div>
+<div id="plusStatusText" class="plus-status"></div>
                 </div>
                 <button id="plusCloseBtn" class="plus-close" type="button">Kapat</button>
               </div>
 
               <div class="plus-grid">
-                <div class="plus-box">
-                  <div class="plus-box-title">Plus Kodunu Girin:</div>
-                  <input id="plusCodeInput" class="plus-input" type="password" placeholder="Plus kodu" autocomplete="one-time-code" />
-                  <button id="plusActivateBtn" class="btn" type="button">Plus Aktifleştir</button>
-                  <div id="plusMsg" class="msg"></div>
-                </div>
+<section class="plus-box nxTicket" data-ticket="pro"><div class="nxTicketHead">GloGeGo Pro<small id="nxCappro"></small></div>
+ <div id="nxFeatpro" class="nxFeatures"></div><div class="nxAct"><input id="proCodeInput" class="plus-input" type="password" maxlength="100" placeholder="Pro kodu" autocomplete="off" aria-label="Pro aktivasyon kodu"><button type="button" id="proActivateBtn" class="btn">Etkinleştir</button></div><div class="msg" id="proMsg" role="status"></div></section><section class="plus-box nxTicket" data-ticket="ultra"><div class="nxTicketHead">GloGeGo Ultra<small id="nxCapultra"></small></div>
+ <div id="nxFeatultra" class="nxFeatures"></div><div class="nxAct"><input id="ultraCodeInput" class="plus-input" type="password" maxlength="100" placeholder="Ultra kodu" autocomplete="off" aria-label="Ultra aktivasyon kodu"><button type="button" id="ultraActivateBtn" class="btn">Etkinleştir</button></div><div class="msg" id="ultraMsg" role="status"></div></section><section class="plus-box nxTicket" data-ticket="apex"><div class="nxTicketHead">GloGeGo Apex<small id="nxCapapex"></small></div>
+ <div id="nxFeatapex" class="nxFeatures"></div><div class="nxAct"><input id="apexCodeInput" class="plus-input" type="password" maxlength="100" placeholder="Apex kodu" autocomplete="off" aria-label="Apex aktivasyon kodu"><button type="button" id="apexActivateBtn" class="btn">Etkinleştir</button></div><div class="msg" id="apexMsg" role="status"></div></section><section class="plus-box nxTicket" data-ticket="goplus"><div class="nxTicketHead">GloGeGo Go+<small id="nxCapgoplus"></small></div>
+ <div id="nxFeatgoplus" class="nxFeatures"></div><div class="nxAct"><input id="goplusCodeInput" class="plus-input" type="password" maxlength="100" placeholder="Go+ kodu" autocomplete="off" aria-label="Go+ aktivasyon kodu"><button type="button" id="goplusActivateBtn" class="btn">Etkinleştir</button></div><div class="msg" id="goplusMsg" role="status"></div></section>
 
-                <div class="plus-box">
-                  <div class="plus-box-title">Plus Özellikleri</div>
-                  <div class="plus-feature">⚡ Daha hızlı yazma & Gelişmiş Zeka</div>
-                  <div class="plus-feature">🎬 Gelişmiş Video & Fotoğraf oluşturma</div>
-                  <div class="plus-feature">💻 Gelişmiş Kodlama becerileri</div>
-                  <div class="plus-feature">🎁 Günlük +5 GP Bonus</div>
-                </div>
 
-                <div class="plus-box" style="border-color: rgba(139, 92, 246, 0.4); background: #13111c;">
-                  <div class="plus-box-title" style="color: #c4b5fd;">PRO +++ Kodunu Girin:</div>
-                  <input id="proCodeInput" class="plus-input" type="password" placeholder="PRO kodu" autocomplete="one-time-code" />
-                  <button id="proActivateBtn" class="btn" style="background: linear-gradient(135deg, #8b5cf6, #d946ef);" type="button">PRO Aktifleştir</button>
-                  <div id="proMsg" class="msg"></div>
-                </div>
 
-                <div class="plus-box" style="border-color: rgba(139, 92, 246, 0.4); background: #13111c;">
-                  <div class="plus-box-title" style="color: #c4b5fd;">PRO +++ Özellikleri</div>
-                  <div class="plus-feature">🚀 Son seviye Zeka, Görsel, Video ve Kodlama</div>
-                  <div class="plus-feature">👑 PRO Özel Sohbet Odası & %5 Mağaza İndirimi</div>
-                  <div class="plus-feature">🎁 Günlük +2 GP Ekstra Bonus</div>
-                  <div class="plus-feature">🧠 Düşünme & Analiz hakları 6 saatte bir yenilenir (10 Hak)</div>
-                </div>
 
-                <div class="plus-box" style="border-color:#a78bfa;background:linear-gradient(145deg,#171126,#20172e);">
-                  <div class="plus-box-title" style="color:#e9d5ff;font-size:18px;">👑 ULTRA Ticket Kodunu Gir</div>
-                  <input id="ultraCodeInput" class="plus-input" type="password" maxlength="100" placeholder="ULTRA aktivasyon kodu" autocomplete="one-time-code" />
-                  <button id="ultraActivateBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#b45309);" type="button">ULTRA Aktifleştir</button>
-                  <div id="ultraMsg" class="msg"></div>                  <div class="plus-box-title" style="color:#e9d5ff;font-size:18px;">👑 APEX Ticket Kodunu Gir</div>
-                  <input id="apexCodeInput" class="plus-input" type="password" maxlength="100" placeholder="APEX aktivasyon kodu" autocomplete="one-time-code" />
-                  <button id="apexActivateBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#b45309);" type="button">APEX Aktifleştir</button>
-                  <div id="apexMsg" class="msg"></div>
-                </div>
 
-                <div class="plus-box" style="border-color:#a78bfa;background:#171126;">
-                  <div class="plus-box-title" style="color:#e9d5ff;">👑 ULTRA Özellikleri</div>
-                  <div class="plus-feature">✅ PRO'nun tüm özellikleri dahildir: özel sohbet, gelişmiş zeka, görsel/video ve kodlama</div>
-                  <div class="plus-feature">🧠 25 Düşünme + 25 Analiz hakkı (12 saatte bir yenilenir)</div>
-                  <div class="plus-feature">🎁 Günlük +2 GP ULTRA ekstra bonusu (PRO +2 GP dahil toplam +4 GP)</div>
-                  <div class="plus-feature">🛍️ Mağazada %8 indirim</div>
-                  <div class="plus-feature">🪪 Özel ULTRA üyelik çerçevesi ve mor/altın/mavi/kırmızı temalar</div>
-                  <div class="plus-feature">✍️ Yazı alanı araçları: temizle, düzenle ve kopyala</div>
-                  <div class="plus-feature">🔎 Sohbet geçmişinde arama (ek Firestore sorgusu olmadan)</div>
-                  <div class="plus-feature">🎁 Sadece ULTRA üyelerine özel ödül kodları</div>
-                </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
                 <div class="plus-box" style="border-color:#7c3aed;background:#12101b;">
                   <div class="plus-box-title" style="color:#e9d5ff;">🎁 ULTRA Ödül Kodunu Kullan</div>
@@ -2563,7 +2684,7 @@ GloGeGo APEX integration / deployment notes:
               </div>
 
               <div id="adminPlusSection" class="plus-admin hidden">
-                <div><button id="coAdminOpen" class="btn secondary" type="button">Co maç kontrolü</button></div>
+                <div><button id="coAdminOpen" class="btn secondary" type="button">Co maç kontrolü</button></div><details class="glo-panel" id="ticketTexts"><summary>Ticket özelliklerini düzenle</summary><div class="glo-body"><select id="editTier" class="gp-input"><option value="pro">Pro</option><option value="ultra">Ultra</option><option value="apex">Apex</option><option value="goplus">Go+</option></select><div id="featureRows"></div><div class="glo-row"><button id="featAdd" class="btn secondary">+ Satır</button><button id="featSave" class="btn">Kaydet</button></div><small id="featMsg" role="status"></small></div></details><details class="glo-panel" id="nxPreviewPanel"><summary>Yeni özelliklerde Go+ erken erişimi</summary><div class="glo-body"><label><input type="checkbox" id="nxRoomPreview"> GloRoom</label><label><input type="checkbox" id="nxFindPreview"> GloRoom mesaj araması</label><small>İşaretli özellikler yalnızca Go+ üyelerine açılır.</small><button id="nxPreviewSave" class="btn" type="button">Kaydet</button><span id="nxPreviewMsg" role="status"></span></div></details>
                 <form id="adminTicketDeleteForm" class="plus-admin-create">
                   <div class="plus-box-title">Kullanıcı Ticket’ını Sil</div>
                   <div class="plus-admin-note">Seçilen Ticket kalıcı olarak silinir ve kalan süre iptal edilir.</div>
@@ -2571,10 +2692,10 @@ GloGeGo APEX integration / deployment notes:
                     <input id="adminTicketDeleteUser" class="plus-input" maxlength="80" placeholder="Kullanıcı adı" aria-label="Kullanıcı adı" autocomplete="off" required />
                     <select id="adminTicketDeleteTier" class="plus-input" aria-label="Silinecek Ticket türü" required>
                       <option value="">Ticket türü seç</option>
-                      <option value="plus">Plus</option>
+
                       <option value="pro">PRO</option>
                       <option value="ultra">ULTRA</option>
-                      <option value="apex">APEX</option>
+                      <option value="apex">APEX</option><option value="goplus">Go+</option>
                     </select>
                     <button id="adminTicketDeleteBtn" class="btn danger" type="submit">Ticket’ı Kalıcı Sil</button>
                   </div>
@@ -2636,28 +2757,37 @@ GloGeGo APEX integration / deployment notes:
     <div class="glo-status" role="status" data-glo-status></div>
   </div>
 </details>
-                <div class="plus-admin-title">Admin Plus & PRO Yönetimi</div>
-                <div class="plus-admin-create">
-                  <div class="plus-box-title">Plus Kodu Ekle</div>
+<div class="plus-admin-title">Ticket yönetimi</div><div class="plus-admin-create">                  <div class="plus-box-title" style="color:#e9d5ff;">👑 Go+ Aktivasyon Kodu Oluştur</div>
+                  <div class="plus-admin-note" style="grid-column:auto;">Gün süresini ve kodu kullanabilecek toplam hesap sayısını belirle. Her hesap aynı Go+ kodunu yalnızca bir kez kullanabilir.</div>
                   <div class="plus-admin-create-grid">
-                    <input id="plusCreateCodeInput" class="plus-input" type="text" placeholder="Yeni Plus kod" />
-                    <input id="plusCreateDaysInput" class="plus-input" type="number" min="1" value="1" placeholder="Gün sayısı" />
-                    <button id="plusCreateBtn" class="btn" type="button">Plus Kod Oluştur</button>
+                    <input id="goplusCreateCodeInput" class="plus-input" type="text" maxlength="100" placeholder="Yeni Go+ kodu" autocomplete="off" />
+                    <input id="goplusCreateDaysInput" class="plus-input" type="number" min="1" max="3650" value="30" placeholder="Gün" />
+                    <input id="goplusCreateUsesInput" class="plus-input" type="number" min="1" max="10000" value="1" placeholder="Kişi limiti" />
+                    <button id="goplusCreateBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#b45309);" type="button">Go+ Kodu Oluştur</button>
                   </div>
-                  <div id="plusCreateMsg" class="msg"></div>
+                  <div id="goplusCreateMsg" class="msg"></div>
                 </div>
 
-                <div>
-                  <div class="plus-box-title" style="margin-bottom:8px;">Aktif Plus Kullanıcılar</div>
-                  <div id="plusAdminList" class="plus-admin-list"></div>
-                </div>
-                <div>
-                  <div class="plus-box-title" style="margin-bottom:8px;">Plus Kodları</div>
-                  <div id="plusCodeAdminList" class="plus-admin-list"></div>
-                </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
                 <div class="plus-admin-create" style="border-color: rgba(139, 92, 246, 0.4); background: #13111c;">
-                  <div class="plus-box-title" style="color: #c4b5fd;">PRO +++ Kodu Ekle</div>
+                  <div class="plus-box-title" style="color: #c4b5fd;">Pro Kodu Ekle</div>
                   <div class="plus-admin-create-grid">
                     <input id="proCreateCodeInput" class="plus-input" type="text" placeholder="Yeni PRO kod" />
                     <input id="proCreateDaysInput" class="plus-input" type="number" min="1" value="30" placeholder="Gün" />
@@ -2685,7 +2815,7 @@ GloGeGo APEX integration / deployment notes:
                     <input id="ultraCreateUsesInput" class="plus-input" type="number" min="1" max="10000" value="1" placeholder="Kişi limiti" />
                     <button id="ultraCreateBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#b45309);" type="button">ULTRA Kodu Oluştur</button>
                   </div>
-                  <div id="ultraCreateMsg" class="msg"></div>                  <div class="plus-box-title" style="color:#e9d5ff;">👑 APEX Aktivasyon Kodu Oluştur</div>
+                  <div id="ultraCreateMsg" class="msg"></div></div><div class="plus-admin-create"><div class="plus-box-title" style="color:#e9d5ff;">👑 APEX Aktivasyon Kodu Oluştur</div>
                   <div class="plus-admin-note" style="grid-column:auto;">Gün süresini ve kodu kullanabilecek toplam hesap sayısını belirle. Her hesap aynı APEX kodunu yalnızca bir kez kullanabilir.</div>
                   <div class="plus-admin-create-grid">
                     <input id="apexCreateCodeInput" class="plus-input" type="text" maxlength="100" placeholder="Yeni APEX kodu" autocomplete="off" />
@@ -3124,9 +3254,9 @@ GloGeGo APEX integration / deployment notes:
           </div>
 
 <div id="liveArea" style="flex:0 1 auto"><div id="liveStatusRows" role="status" aria-live="polite"></div>
-<p id="coChatWaiting" class="co-chat-waiting hidden" role="status">Yanıt bekleniyor</p>
-<div id="liveAdminBar" class="hidden"><strong style="width:100%;font-size:12px">Canlı Durum Yansıtıcı</strong><button type="button" data-status="🧠 Düşünüyor...">🧠 Düşünüyor</button><button type="button" data-status="📊 Analiz ediliyor...">📊 Analiz</button><button type="button" data-status="⚡ Çift model düşünüyor...">⚡ Çift model</button><button type="button" data-status="💻 Kod derleniyor...">💻 Derleniyor</button><input id="liveStatusCustom" class="gp-input" maxlength="160" placeholder="Özel canlı durum"><button type="button" id="liveStatusAdd">Ekle</button><button type="button" id="liveStatusClear">Tümünü temizle</button><label style="font-size:12px;width:100%"><input id="clearStatusesOnSend" type="checkbox"> Mesaj gönderince durumları temizle</label></div>
-<details id="dualReplyPanel" class="hidden"><summary>⚡ İki model için yanıt yaz</summary><p id="dualReplyQuestion"></p><label><span id="dualReplyLabel0"></span><textarea id="dualReplyText0" maxlength="20000" placeholder="Birinci modelin yanıtı"></textarea></label><label><span id="dualReplyLabel1"></span><textarea id="dualReplyText1" maxlength="20000" placeholder="İkinci modelin yanıtı"></textarea></label><button id="dualReplySend" type="button" class="btn">İki yanıtı aynı sohbete gönder</button></details></div>
+<p id="coChatWaiting" class="co-chat-waiting hidden" role="status">Yanıt bekleniyor</p><div id="nxEta" hidden></div>
+<div id="liveAdminBar" class="hidden"><strong style="width:100%;font-size:12px">Canlı Durum Yansıtıcı</strong><button type="button" data-status="🧠 Düşünüyor...">🧠 Düşünüyor</button><button type="button" data-status="📊 Analiz ediliyor...">📊 Analiz</button><button type="button" data-status="⚡ Çift model düşünüyor...">⚡ Çift model</button><button type="button" data-status="💻 Kod derleniyor...">💻 Derleniyor</button><input id="liveStatusCustom" class="gp-input" maxlength="160" placeholder="Özel canlı durum"><button type="button" id="liveStatusAdd">Ekle</button><button type="button" id="liveStatusClear">Tümünü temizle</button><label style="font-size:12px;width:100%"><input id="clearStatusesOnSend" type="checkbox"> Mesaj gönderince durumları temizle</label></div><div id="nxEtaForm" hidden><input type="datetime-local" aria-label="Tahmini yanıt zamanı" id="nxTime"><button type="button" id="nxSetTime">Yanıt tahmini</button><button type="button" id="nxResetTime">Kaldır</button></div>
+<details id="dualReplyPanel" class="hidden"><summary>⚡ Seçilen modeller için yanıt yaz</summary><p id="dualReplyQuestion"></p><label><span id="dualReplyLabel0"></span><textarea id="dualReplyText0" maxlength="20000" placeholder="Birinci modelin yanıtı"></textarea></label><label><span id="dualReplyLabel1"></span><textarea id="dualReplyText1" maxlength="20000" placeholder="İkinci modelin yanıtı"></textarea></label><label id="nxThird" hidden><span id="dualReplyLabel2"></span><textarea id="dualReplyText2" maxlength="20000" placeholder="Üçüncü modelin yanıtı"></textarea></label><button id="dualReplySend" type="button" class="btn">Yanıtları aynı sohbete gönder</button></details></div>
           <!-- MESAJ YAZMA ALANI (SES KALDIRILDI, DOSYA EKLENDİ) -->
           <div class="composer">
             <div class="composer-box">
@@ -3153,7 +3283,7 @@ GloGeGo APEX integration / deployment notes:
                     <button id="videoBtn" class="send-btn small">Video</button>
                     <button id="fileBtn" class="send-btn small">Dosya</button>
                   </div>
-                  <button id="modelSelectorDotsBtn" class="model-dots-btn" type="button" title="Model Seç (Standart / Plus / PRO & ULTRA)" aria-label="Model Seçici Menüsü">⋮</button>
+                  <button id="modelSelectorDotsBtn" class="model-dots-btn" type="button" title="Model Seç (Standart / Pro / Ultra / Apex / Go+)" aria-label="Model Seçici Menüsü">⋮</button>
                 </div>
               </div>
               <input id="imageInput" type="file" accept="image/*" hidden />
@@ -3249,8 +3379,9 @@ GloGeGo APEX integration / deployment notes:
         <button id="settingsCloseBtn" class="image-modal-close" type="button">×</button>
       </div>
       <div style="display:grid;gap:14px;">
-        <button id="scrollBottomBtn" class="btn secondary" type="button">⬇ Sohbette En Alta Git</button>
-        <button id="adminGiftShortcut" class="btn hidden" type="button" style="background:linear-gradient(135deg,#6d28d9,#a78bfa);border:1px solid #c4b5fd;">🛠️ Kullanıcıya GP / Ürün / PRO / ULTRA Ver ↓</button>
+        <button id="scrollBottomBtn" class="btn secondary" type="button">⬇ Sohbette En Alta Git</button><details class="glo-panel hidden" id="nxNeon"><summary>✦ Go+ · Neon görünümü</summary><div class="glo-body" id="nxStyles"></div></details>
+<details id="nxPhone" class="glo-panel hidden"><summary>Telefon bildirimleri</summary><div class="glo-body"><label>Bu telefonu eşleştir<input id="nxPIN" class="gp-input" type="password" autocomplete="off" placeholder="Kurulumdaki eşleştirme kodu"></label><div class="glo-row"><button type="button" id="nxLink" class="btn">Bildirimleri aç</button><button type="button" id="nxUnlink" class="btn secondary">Bu cihazda kapat</button></div><div id="nxPushStatus" role="status"></div></div></details>
+        <button id="adminGiftShortcut" class="btn hidden" type="button" style="background:linear-gradient(135deg,#6d28d9,#a78bfa);border:1px solid #c4b5fd;">🛠️ Kullanıcı, ticket ve model yönetimi ↓</button>
 
 
 <details id="gloBankPanel" class="glo-panel hidden" data-tone="bank">
@@ -3284,7 +3415,7 @@ GloGeGo APEX integration / deployment notes:
         </section>
         <section id="opAccountBox" class="plus-box hidden" style="border-color:#a78bfa;">
           <div class="plus-box-title">⚡ OP hesap oluştur</div>
-          <div class="muted">1.000.000 GP + 1.000.000 UP · PLUS, PRO, ULTRA ve APEX 365 gün · mağaza ve arşivdeki her üründen bir adet. Normal kullanıcı hesabıdır, yönetici yetkisi verilmez.</div>
+          <div class="muted">1.000.000 GP + 1.000.000 UP · Pro, Ultra, Apex ve Go+ 365 gün · mağaza ve arşivdeki her üründen bir adet. Normal kullanıcı hesabıdır, yönetici yetkisi verilmez.</div>
           <input id="opAccountName" class="gp-input" maxlength="32" placeholder="Kullanıcı adı" autocomplete="off" />
           <input id="opAccountPass" class="gp-input" type="password" maxlength="128" placeholder="Şifre (en az 6 karakter)" autocomplete="new-password" />
           <button id="opAccountBtn" class="btn" type="button">OP Oluştur</button>
@@ -3434,10 +3565,10 @@ GloGeGo APEX integration / deployment notes:
             <div class="admin-gift-two">
               <select id="adminNewModelTierSelect" class="gp-input">
                 <option value="standard">Standart (GP &gt; 0 ise GP ile Açılır, 0 ise Ücretsiz)</option>
-                <option value="plus">Plus Ticket veya GP Gerekli</option>
-                <option value="pro">PRO / ULTRA Ticket veya GP Gerekli</option>
-                <option value="ultra">Sadece ULTRA Ticket veya GP Gerekli</option>
-                <option value="apex">🌌 Sadece Aktif APEX Ticket (GP ile açılamaz)</option>
+
+                <option value="pro">Pro ve üzeri veya GP</option>
+                <option value="ultra">Ultra ve üzeri veya GP</option>
+                <option value="apex">🌌 Apex veya Go+ (GP ile açılamaz)</option>
                 <option value="promo_only">🎟 Sadece Promosyon Kodu ile Aç</option>
               </select>
               <input id="adminNewModelGpCostInput" class="gp-input" type="number" min="0" step="1" value="250" placeholder="GP ile Açma Fiyatı (0=Kapalı)" />
@@ -3453,7 +3584,7 @@ GloGeGo APEX integration / deployment notes:
                 🎟 Sadece Promosyon Kodu ile Aç (Tek Kişilik / 1 Hak)
               </label>
               <input id="adminNewModelPromoCodeInput" class="gp-input" type="text" placeholder="Model açma promosyon kodu gir (Tek kullanımlık 1 kişi hak)" />
-            </div>
+            </div><div class="plus-box"><label><input type="checkbox" id="nxSecret"> Yalnızca seçili kullanıcılara göster</label><input class="gp-input" id="nxAudience" placeholder="Kullanıcı adları, virgülle ayır"><label><input type="checkbox" id="nxEarly"> Go+ erken erişimi</label></div>
             <div style="border:1px solid rgba(248,113,113,.35); background:#181019; border-radius:12px; padding:10px; display:grid; gap:8px;">
               <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#fca5a5; font-weight:800; cursor:pointer;">
                 <input type="checkbox" id="adminNewModelDisabledChk" style="width:17px; height:17px;" />
@@ -3840,7 +3971,7 @@ GloGeGo APEX integration / deployment notes:
       <div id="coPickerList" class="co-list hidden"></div>
       <div id="modelPickerMsg" class="msg" style="margin:0; min-height:16px;"></div>
       <div id="modelRankingTop" class="model-ranking-top" aria-label="En yüksek puanlı üç model"></div>
-      <label class="plus-box"><span><input id="dualModeToggle" type="checkbox"> ⚡ Çift Model (Hibrit) Modu</span><small class="muted"> İki farklı açık model seç. Yanıtlar aynı sohbet akışında görünür.</small></label><div id="modelPickerList" style="display:grid; gap:8px;"></div>
+<label class="plus-box"><span><input id="dualModeToggle" type="checkbox"> Çoklu model</span><small id="nxCount" class="muted"></small></label><div id="modelPickerList" style="display:grid; gap:8px;"></div>
     </div>
   </div>
 
@@ -3928,7 +4059,7 @@ GloGeGo APEX integration / deployment notes:
     </div>
   </section>
 
-<script type="module">
+<dialog id="nxHub" aria-labelledby="nxHeading"><div id="nxShell"><header><button type="button" id="nxBack" aria-label="Geri">←</button><strong id="nxHeading"></strong><button id="nxClose" aria-label="Kapat">✕</button></header><div id="nxBody"></div><div role="status" id="nxNote"></div></div></dialog><script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
     import {
       getFirestore,
@@ -3993,7 +4124,7 @@ GloGeGo APEX integration / deployment notes:
 
     const ADMIN_PASS = "9119";
     const DAY_MS = 24 * 60 * 60 * 1000;
-    const DEFAULT_PLUS_DAYS = 1;
+
     const IMAGE_EXPIRE_MS = 12 * 60 * 60 * 1000;
     const MAX_TEXT = 500000;
     const MAX_IMAGE_SIDE = 1400;
@@ -4015,17 +4146,17 @@ GloGeGo APEX integration / deployment notes:
     const plusBtn = document.getElementById("plusBtn");
     const plusPanel = document.getElementById("plusPanel");
     const plusCloseBtn = document.getElementById("plusCloseBtn");
-    const plusCodeInput = document.getElementById("plusCodeInput");
-    const plusActivateBtn = document.getElementById("plusActivateBtn");
-    const plusMsg = document.getElementById("plusMsg");
+
+
+
     const plusStatusText = document.getElementById("plusStatusText");
     const adminPlusSection = document.getElementById("adminPlusSection");
-    const plusCreateCodeInput = document.getElementById("plusCreateCodeInput");
-    const plusCreateDaysInput = document.getElementById("plusCreateDaysInput");
-    const plusCreateBtn = document.getElementById("plusCreateBtn");
-    const plusCreateMsg = document.getElementById("plusCreateMsg");
-    const plusAdminList = document.getElementById("plusAdminList");
-    const plusCodeAdminList = document.getElementById("plusCodeAdminList");
+
+
+
+
+
+
     const plusPill = document.getElementById("plusPill");
 
     const proCodeInput = document.getElementById("proCodeInput");
@@ -4047,6 +4178,14 @@ const apexCreateDaysInput = document.getElementById("apexCreateDaysInput");
 const apexCreateUsesInput = document.getElementById("apexCreateUsesInput");
 const apexCreateBtn = document.getElementById("apexCreateBtn");
 const apexCreateMsg = document.getElementById("apexCreateMsg");
+    const goplusCodeInput = document.getElementById("goplusCodeInput");
+const goplusActivateBtn = document.getElementById("goplusActivateBtn");
+const goplusMsg = document.getElementById("goplusMsg");
+const goplusCreateCodeInput = document.getElementById("goplusCreateCodeInput");
+const goplusCreateDaysInput = document.getElementById("goplusCreateDaysInput");
+const goplusCreateUsesInput = document.getElementById("goplusCreateUsesInput");
+const goplusCreateBtn = document.getElementById("goplusCreateBtn");
+const goplusCreateMsg = document.getElementById("goplusCreateMsg");
     const ultraPill = document.getElementById("ultraPill");
     const ultraCodeInput = document.getElementById("ultraCodeInput");
     const ultraActivateBtn = document.getElementById("ultraActivateBtn");
@@ -4204,9 +4343,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     const sessionKey = "glogego_session";
     const statusDocRef = doc(db, "settings", "chatStatus");
-    const PLUS_SECRET_CODE = "9119";
-    const plusCollectionRef = collection(db, "plusMembers");
-    const plusCodeCollectionRef = collection(db, "plusCodes");
+
+
+
     const proCollectionRef = collection(db, "proMembers");
     const proCodeCollectionRef = collection(db, "proCodes");
     const ultraCollectionRef = collection(db, "ultraMembers");
@@ -4223,9 +4362,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let unsubscribeMessages = null;
     let unsubscribeThreads = null;
     let unsubscribeStatus = null;
-    let unsubscribePlusSelf = null;
-    let unsubscribePlusAdmin = null;
-    let unsubscribePlusCodesAdmin = null;
+
+
+
     let unsubscribeProSelf = null;
     let unsubscribeProAdmin = null;
     let unsubscribeProCodesAdmin = null;
@@ -4245,17 +4384,18 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let currentModalImageUrl = "";
     let currentModalImageName = "";
     let lastThreadsCache = [];
-    let plusMap = new Map();
-    let plusCodeMap = new Map();
+
+
     let proMap = new Map();
     let proCodeMap = new Map();
     let ultraMap = new Map();
     let ultraCodeMap = new Map();
     let ultraRewardCodeMap = new Map();
-    let currentPlus = null;
+
     let currentPro = null;
     let currentUltra = null;
     let currentApex = null; let unsubscribeApexSelf = null;
+    let currentGoPlus = null; let unsubscribeGoPlusSelf = null;
     let plusPanelOpen = false;
 
     let currentGp = 0;
@@ -4265,7 +4405,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let userQuotaResetText = "";
     let unlockedModels = [];
     let selectedModelId = "glo-4.0";
-    let quotaCapacities = {standard:100,plus:450,pro:1800,ultra:9000,apex:15000};
+    let quotaCapacities = {standard:100,pro:1800,ultra:9000,apex:105000,goplus:425000};
     let modelQuotaOverrides = [];
     let customModelsCatalog = [];
     let currentPreviewRawCode = "";
@@ -4276,12 +4416,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     const DEFAULT_MODELS = [
       { id: "glo-4.0", name: "Glo 4.0", tier: "standard", gpCost: 0, score: 78, desc: "Standart hızlı genel sohbet modeli" },
       { id: "gemini-3.8-flash", name: "Gemini 3.8 flash", tier: "standard", gpCost: 0, score: 82, desc: "Standart anlık yanıt ve analiz modeli" },
-      { id: "glo-4.2-pro", name: "Glo 4.2 Pro", tier: "plus", gpCost: 200, score: 88, desc: "Plus gelişmiş mantık ve kodlama modeli" },
-      { id: "gemini-3.0-pro", name: "Gemini 3.0 pro", tier: "plus", gpCost: 250, score: 90, desc: "Plus derin içerik ve veri modeli" },
-      { id: "claude-opus-5.5", name: "Claude opus 5.5", tier: "plus", gpCost: 300, score: 92, desc: "Plus yaratıcı yazım ve ileri kodlama modeli" },
-      { id: "glo-5.0", name: "Glo 5.0", tier: "pro", gpCost: 500, score: 94, desc: "PRO / ULTRA yeni nesil amiral gemisi model" },
-      { id: "glo-5.0-pro", name: "Glo 5.0 Pro", tier: "pro", gpCost: 650, score: 97, desc: "PRO / ULTRA maksimum kapasiteli profesyonel model" },
-      { id: "gemini-4-carbon", name: "Gemini 4 Carbon", tier: "pro", gpCost: 800, score: 99, desc: "PRO / ULTRA ultra derin analiz ve kuantum mimari" }
+      { id: "glo-4.2-pro", name: "Glo 4.2 Pro", tier: "plus", gpCost: 200, score: 88, desc: "Pro gelişmiş mantık ve kodlama modeli" },
+      { id: "gemini-3.0-pro", name: "Gemini 3.0 pro", tier: "plus", gpCost: 250, score: 90, desc: "Pro derin içerik ve veri modeli" },
+      { id: "claude-opus-5.5", name: "Claude opus 5.5", tier: "plus", gpCost: 300, score: 92, desc: "Pro yaratıcı yazım ve ileri kodlama modeli" },
+      { id: "glo-5.0", name: "Glo 5.0", tier: "pro", gpCost: 500, score: 94, desc: "Pro ve üzeri · Yeni nesil amiral gemisi model" },
+      { id: "glo-5.0-pro", name: "Glo 5.0 Pro", tier: "pro", gpCost: 650, score: 97, desc: "Pro ve üzeri · Maksimum kapasiteli profesyonel model" },
+      { id: "gemini-4-carbon", name: "Gemini 4 Carbon", tier: "pro", gpCost: 800, score: 99, desc: "Pro ve üzeri · Ultra derin analiz ve kuantum mimari" }
     ];
 
     const upPill = document.getElementById("upPill");
@@ -5157,12 +5297,12 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return safeDocId(username);
     }
 
-    function getPlusRemainingMs(data) {
-      const raw = data?.plusUntil;
-      const d = raw?.toDate ? raw.toDate() : (raw ? new Date(raw) : null);
-      if (!d || isNaN(d.getTime())) return 0;
-      return d.getTime() - Date.now();
-    }
+
+
+
+
+
+
 
     function getProRemainingMs(data) {
       const raw = data?.proUntil;
@@ -5171,9 +5311,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return d.getTime() - Date.now();
     }
 
-    function isPlusActive(data) {
-      return getPlusRemainingMs(data) > 0;
-    }
+
+
+
 
     function isProActive(data) {
       return getProRemainingMs(data) > 0;
@@ -5190,7 +5330,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return getUltraRemainingMs(data) > 0;
     }
 
-    function isApexActive() { const v=currentApex?.apexUntil; return (v?.toMillis ? v.toMillis() : new Date(v || 0).getTime()) > Date.now(); }
+    function isGoPlusActive(){return !!currentUser && !isAdmin && gloTicketEnd(currentGoPlus,"goplus")>quotaClockNow();}
+    function isApexActive(){return isGoPlusActive() || gloTicketEnd(currentApex,"apex")>quotaClockNow();}
     function hasUltraAccess() { return isApexActive() || isUltraActive(currentUltra); }
     function hasProAccess() {
       return hasUltraAccess() || isProActive(currentPro);
@@ -5216,9 +5357,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     const QUOTA_KINDS = ["message", "image", "video", "file"];
-    const QUOTA_TIERS = ["standard", "plus", "pro", "ultra", "apex"];
-    const DEFAULT_QUOTA_CAPACITIES = {standard:100,plus:450,pro:1800,ultra:9000,apex:15000};
-    const QUOTA_TIER_LABELS = {standard:"Standart",plus:"PLUS",pro:"PRO",ultra:"ULTRA",apex:"APEX"};
+    const QUOTA_TIERS = ["standard", "pro", "ultra", "apex", "goplus"];
+    const DEFAULT_QUOTA_CAPACITIES = {standard:100,pro:1800,ultra:9000,apex:105000,goplus:425000};
+    const QUOTA_TIER_LABELS = {standard:"Standart",goplus:"Go+",pro:"PRO",ultra:"ULTRA",apex:"APEX"};
     function quotaClockNow() { const ms = estimatedServerMs(); return Number.isFinite(ms) ? ms : Date.now(); }
     function quotaMembershipTier(members, now = quotaClockNow()) {
       for (const tier of [...QUOTA_TIERS].reverse()) {
@@ -5229,9 +5370,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
       return "standard";
     }
-    function getQuotaTier() {return quotaMembershipTier({plus:currentPlus,pro:currentPro,ultra:currentUltra,apex:currentApex});}
+    function getQuotaTier() {return quotaMembershipTier({goplus:currentGoPlus,pro:currentPro,ultra:currentUltra,apex:currentApex});}
     function normalizeQuotaCapacities(raw, version = 0) {
-      if(Number(version)<4 && Number(raw?.apex)===90000) raw={...raw,apex:15000};
+
       const out={}; let previous=1;
       for(const tier of QUOTA_TIERS){const n=Number(raw?.[tier]);out[tier]=Math.max(previous,Number.isFinite(n)&&n>=1?Math.min(10000000,Math.round(n)):DEFAULT_QUOTA_CAPACITIES[tier]);previous=out[tier];}
       return out;
@@ -5241,7 +5382,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function quotaPercent(used,max){return Math.min(100,Math.max(0,100*(Number(used)||0)/Math.max(1,Number(max)||100)));}
     function autoModelQuota(model) {
-      const base={standard:8,plus:12,pro:18,ultra:24,apex:36,promo_only:20}[model?.tier] || 8;
+      const base={standard:8,plus:12,pro:18,ultra:24,apex:36,promo_only:20}[model?.legacyTier||model?.tier] || 8;
       const score=Number(model?.score); const quality=Number.isFinite(score)?Math.max(0,Math.min(100,score)):80;
       const message=Math.max(1,base+(quality-80)/10);
       return Object.fromEntries(QUOTA_KINDS.map((k,i)=>[k,Math.round(message*[1,1.25,2.5,1.5][i]*100)/100]));
@@ -5257,7 +5398,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const discount = Math.min(100,base + gloGearTargetDiscount("modelSpecificDiscount",model?.id,data,config));
         return sum + getModelQuota(model)[kind] * (100 - discount) / 100;
       },0);
-      return Math.round(cost * 1000) / 1000;
+      return Math.round(cost * (isGoPlusActive()?0.95:1) * 1000) / 1000;
     }
 
     function selectedModelStorageKey(username = currentUser) {
@@ -5286,7 +5427,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function getMessageIdentityFields() {
       return {
         senderDisplayName: isAdmin ? "Admin" : String(accountDisplayName || currentUser || "Kullanıcı"),
-        senderTier: isApexActive() ? "apex" : getQuotaTier(), senderAvatar: isAdmin ? "🛠️" : ""
+        senderTier: getQuotaTier(), senderAvatar: isAdmin ? "🛠️" : ""
       };
     }
 
@@ -5311,6 +5452,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if(!quotaReady || !(estimatedServerMs()<quotaCycleEnd)){if(!(await ensureQuotaCycle()))throw new Error("Kota doğrulanamadı.");}
       if(currentUser!==user)throw new Error("Oturum değişti.");
       const chosen=models.length?models:[getCurrentModelObject()];
+      if(chosen.some(m=>!m.id || (!coOwnModel(m.id) && !getAllModels().some(a=>a.id===m.id && isModelUnlockedForCurrentUser(a)))) || chosen.length>(isGoPlusActive()?3:2))throw Error("Model seçimini yenile.");
       if(userQuotaUsed+getQuotaCost(kind,chosen)>getQuotaCapacity()+0.000001)throw new Error("Kullanım kotası yetersiz.");
       const balance = gloBalanceRef(user);
       if (gloWorn().length) {
@@ -5471,7 +5613,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (idx >= 0) merged[idx] = { ...merged[idx], ...cm };
         else merged.push(cm);
       }
-      return merged;
+      return merged.map(m=>m.tier==="plus"?{...m,tier:"pro",legacyTier:"plus"}:m).filter(nxVisible);
     }
 
     function parseAllowedUsersList(raw) {
@@ -5491,6 +5633,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function isModelUnlockedForCurrentUser(model) {
       if (!model) return false;
       if (isAdmin) return true;
+      if(!nxVisible(model))return false;
+      if(model.earlyGo)return !model.disabled || isUserAllowedForDisabledModel(model);
       if (model.tier === "apex") return isApexActive() && (!model.disabled || isUserAllowedForDisabledModel(model));
       if (model.disabled) {
         if (!isUserAllowedForDisabledModel(model)) return false;
@@ -5502,7 +5646,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (model.tier === "standard") {
         return gpCost <= 0;
       }
-      if (model.tier === "plus" && (isPlusActive(currentPlus) || isProActive(currentPro) || hasUltraAccess())) return true;
+
       if (model.tier === "pro" && (isProActive(currentPro) || hasUltraAccess())) return true;
       if (model.tier === "ultra" && hasUltraAccess()) return true;
       return false;
@@ -5515,7 +5659,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (simulation) return simulation;
       if (found && isModelUnlockedForCurrentUser(found)) return found;
       const unlockedFallback = all.find((m) => isModelUnlockedForCurrentUser(m));
-      const fallback = unlockedFallback || all[0] || DEFAULT_MODELS[0];
+      const fallback = unlockedFallback || {id:"",name:"Model yok",tier:"standard"};
       return fallback;
     }
 
@@ -5525,7 +5669,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (nameEl && model) nameEl.textContent = getSelectedModels().map(m=>m.name).join(" + ");
       const chipEl = document.getElementById("activeModelChip");
       if (chipEl) chipEl.classList.toggle("hidden", !!isAdmin);
-      populateModelSelectDropdowns();
+      if(isAdmin)populateModelSelectDropdowns();
       updateUserQuotaUI();
     }
 
@@ -5554,6 +5698,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function checkUserQuotaOrBlock(kind = "") {
       if (isAdmin) return true;
+      if(dualMode && getSelectedModels().length<2 || !getSelectedModels()[0]?.id){showAppNotice("Önce kullanılabilir modelleri seç.");return false;}
       if (!quotaReady || !(estimatedServerMs() < quotaCycleEnd)) {
         if (!(await ensureQuotaCycle())) { showAppNotice("Kullanım kotası doğrulanamadı. Bağlantıyı kontrol edip tekrar dene."); return false; }
       }
@@ -5614,6 +5759,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     function normalizeApexCode(v="") { return normalizeUltraCode(v); }
+    function normalizeGoPlusCode(v="") { return normalizeUltraCode(v); }
     function normalizeUltraCode(value = "") {
       return String(value || "").trim().toUpperCase().replace(/\s+/g, "");
     }
@@ -5633,16 +5779,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return `${Math.ceil(ms / DAY_MS)} gün`;
     }
 
-    function clearPlusMsg() {
-      if (plusMsg) plusMsg.textContent = "";
-      if (proMsg) proMsg.textContent = "";
-    }
 
-    function setPlusMsg(text, ok = false) {
-      if (!plusMsg) return;
-      plusMsg.textContent = text || "";
-      plusMsg.style.color = ok ? "#d7ffe0" : "#ffb4b4";
-    }
+
+
+
+
+
+
+
+
+
 
     function setProMsg(text, ok = false) {
       if (!proMsg) return;
@@ -5650,16 +5796,16 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       proMsg.style.color = ok ? "#d7ffe0" : "#ffb4b4";
     }
 
-    function clearPlusCreateMsg() {
-      if (plusCreateMsg) plusCreateMsg.textContent = "";
-      if (proCreateMsg) proCreateMsg.textContent = "";
-    }
 
-    function setPlusCreateMsg(text, ok = false) {
-      if (!plusCreateMsg) return;
-      plusCreateMsg.textContent = text || "";
-      plusCreateMsg.style.color = ok ? "#d7ffe0" : "#ffb4b4";
-    }
+
+
+
+
+
+
+
+
+
 
     function setProCreateMsg(text, ok = false) {
       if (!proCreateMsg) return;
@@ -5674,7 +5820,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       el.style.color = ok ? "#d7ffe0" : "#ffb4b4";
     }
 
-    function normalizePlusCode(value = "") {
+    function normalizeProCode(value = "") {
       return String(value || "").trim();
     }
 
@@ -5951,10 +6097,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     async function grantAdminMembership(tier) {
-      if (!isAdmin || !["pro", "ultra", "apex"].includes(tier)) return;
+      if (!isAdmin || !["pro", "ultra", "apex","goplus"].includes(tier)) return;
       const user = await getAdminGiftTargetUser();
-      const inputId = tier === "apex" ? "adminGiftApexDays" : tier === "pro" ? "adminGiftProDays" : "adminGiftUltraDays";
-      const btnId = tier === "apex" ? "adminGiftApexBtn" : tier === "pro" ? "adminGiftProBtn" : "adminGiftUltraBtn";
+      const inputId = tier==="goplus" ? "adminGiftGoPlusDays" : tier === "apex" ? "adminGiftApexDays" : tier === "pro" ? "adminGiftProDays" : "adminGiftUltraDays";
+      const btnId = tier==="goplus" ? "adminGiftGoPlusBtn" : tier === "apex" ? "adminGiftApexBtn" : tier === "pro" ? "adminGiftProBtn" : "adminGiftUltraBtn";
       const requestedDays = normalizeGpNumber(document.getElementById(inputId)?.value, 0);
       if (!user) return;
       if (requestedDays < 1) return setAdminGiftMsg("Gün sayısı en az 1 olmalı.");
@@ -5975,9 +6121,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           return next;
         });
         const untilText = until.toLocaleDateString("tr-TR");
-        setAdminGiftMsg(`✅ ${user} hesabına ${days} günlük ${tier.toUpperCase()} verildi. Yeni bitiş: ${untilText}.`, true);
+        setAdminGiftMsg(`✅ ${user} hesabına ${days} günlük ${QUOTA_TIER_LABELS[tier]} verildi. Yeni bitiş: ${untilText}.`, true);
       } catch (err) {
-        setAdminGiftMsg(err?.message || `${tier.toUpperCase()} verilemedi.`);
+        setAdminGiftMsg(err?.message || `${QUOTA_TIER_LABELS[tier]} verilemedi.`);
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -6078,7 +6224,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function renderMessage(docData, isNew = false) {
       if (docData.coReply && docData.sender === ADMIN_USER) return coReplyMarkup(docData,isNew);
       const mine = docData.sender === currentUser;
-      const ultraFrameClass = docData.senderTier === "apex" ? "apex-frame apex-message" : isUltraSender(docData, mine) ? "ultra-member-frame" : "";
+      const ultraFrameClass = docData.senderTier==="goplus" ? "nxGoBubble" : docData.senderTier === "apex" ? "apex-frame apex-message" : isUltraSender(docData, mine) ? "ultra-member-frame" : "";
       const kind = docData.kind || (docData.videoStatus ? "video" : ((docData.imageDataUrl || docData.imageName) ? "image" : "text"));
       const textValue = docData.text || "";
       const imageDataUrl = docData.imageDataUrl || "";
@@ -6150,7 +6296,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return `
         <div class="bubble ${mine ? "me" : ""} ${ultraFrameClass} ${animClass}" data-message-id="${messageId}">
           <div class="meta">${metaLeftHtml}<span>${created}</span></div>
-          ${textValue ? `<div class="text">${formatMarkdown(textValue)}</div>` : ""}
+          ${Array.isArray(docData.modelResponses)&&docData.modelResponses.length ? nxAnswers(docData.modelResponses) : textValue ? `<div class="text">${formatMarkdown(textValue)}</div>` : ""}
           ${coRequestAction(docData)}
           ${imageDataUrl ? `
             <div class="media-wrap">
@@ -6324,7 +6470,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           ...getMessageIdentityFields(),
           recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "file",
-          modelId: isAdmin ? "" : activeModel.id,
+          modelId: isAdmin ? "" : (activeModels[0]?.id || activeModel.id),
           modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
           modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: "Dosya Gönderimi",
@@ -6398,7 +6544,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const ref = await commitQuotaMessage(doc(collection(db, "messages")), {
           threadId, sender: currentUser, ...getMessageIdentityFields(), recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "mode_request", mode, text: normalizedText, cancelled: false,
-          modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          modelId: isAdmin ? "" : (activeModels[0]?.id || activeModel.id), modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
           modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: getModeLabel(mode),
           createdAt: serverTimestamp(), createdAtClient: Date.now(),
@@ -6431,7 +6577,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       try {
         await setDoc(messageRef, {
           threadId, sender: currentUser, ...getMessageIdentityFields(), recipient: isAdmin ? threadId : ADMIN_USER,
-          kind: "video", modelId: isAdmin ? "" : activeModel.id, modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
+          kind: "video", modelId: isAdmin ? "" : (activeModels[0]?.id || activeModel.id), modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
           modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})), actionKind: "Video Gönderimi", text: file.name || "video", videoName: file.name || "video.mp4",
           videoMime: file.type || "video/mp4", videoSize: file.size, videoChunkCount: totalChunks,
           videoStatus: "uploading", createdAt: serverTimestamp(), createdAtClient: Date.now(),
@@ -6567,10 +6713,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
       let texts = [];
       texts.push(dailySelfClaimedToday ? "Günlük 10 GP alındı" : "Günlük bonus: +10 GP");
-      if (isApexActive()) texts.push("APEX günlük ekstra: +6 GP");
+      if (isApexActive()) texts.push((isGoPlusActive()?"Go+":"APEX")+" günlük ekstra: +6 GP");
       else if (hasUltraAccess()) texts.push(ultraSelfClaimedToday ? "ULTRA +4 GP alındı" : "ULTRA ekstra: +4 GP (PRO +2 GP dahil)");
       else {
-        if (currentPlus && isPlusActive(currentPlus)) texts.push(gpSelfClaimedToday ? "Plus +5 GP alındı" : "Plus ekstra: +5 GP");
+
         if (currentPro && isProActive(currentPro)) texts.push(proSelfClaimedToday ? "PRO +2 GP alındı" : "PRO ekstra: +2 GP");
       }
       texts.push(spinClaimedToday ? "Bugünkü Çark Çevrildi" : "🎡 Günlük Şans Çarkı Hazır!");
@@ -8341,7 +8487,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function claimDailyBonuses() {
       if (!currentUser || isAdmin) return;
       const ultraActive = hasUltraAccess();
-      const plusActive = !!(currentPlus && isPlusActive(currentPlus));
+
       const proActive = !!(currentPro && isProActive(currentPro));
       if (gpClaimBtn) { gpClaimBtn.disabled = true; }
       try {
@@ -8365,7 +8511,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           } else if (ultraActive) {
             if (!claimedUltra) pointsToAdd += 4;
           } else {
-            if (plusActive && !claimedPlus) pointsToAdd += 5;
+
             if (proActive && !claimedPro) pointsToAdd += 2;
           }
 
@@ -8395,7 +8541,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
               username: currentUser,
               lastDailyBonusKey: dailyClaimed ? (claimData.lastDailyBonusKey || dayKey) : dayKey,
               lastGrantKey: dayKey,
-              plusClaimed: claimedPlus || plusActive || ultraActive,
+              plusClaimed: claimedPlus || ultraActive,
               proClaimed: claimedPro || proActive || ultraActive,
               ultraClaimed: claimedUltra || ultraActive,
               apexClaimed: (claimData.lastGrantKey === dayKey && !!claimData.apexClaimed) || isApexActive(),
@@ -8403,13 +8549,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             }, { merge: true });
           }
           dailySelfClaimedToday = true;
-          gpSelfClaimedToday = claimedPlus || plusActive || ultraActive;
+          gpSelfClaimedToday = claimedPlus || ultraActive;
           proSelfClaimedToday = claimedPro || proActive || ultraActive;
           ultraSelfClaimedToday = claimedUltra || ultraActive;
           lastBonusDayKey = dayKey;
         });
         updateGpBonusText();
-        if (granted > 0) setGpUserMsg(`🎁 Günlük bonus alındı: +${granted} GP${plusActive || proActive || ultraActive ? " (üyelik bonusları dahil)" : ""}!`, true);
+        if (granted > 0) setGpUserMsg(`🎁 Günlük bonus alındı: +${granted} GP${proActive || ultraActive ? " (üyelik bonusları dahil)" : ""}!`, true);
         else setGpUserMsg("✅ Bugünün günlük GP bonusunu zaten aldın.", true);
         return true;
       } catch (err) {
@@ -8555,6 +8701,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!listEl) return;
       const all = getAllModels().slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
       coRenderPicker();
+      nx("nxCount").textContent=(isGoPlusActive()?"2 veya 3 farklı model":"2 farklı model")+" seç · "+(dualMode?getSelectedModels().length:1)+" seçili";nx("dualModeToggle").checked=dualMode;
+const nxSelectedIds=new Set(getSelectedModels().map(m=>m.id));
       const globalRanks = new Map(all.map((model, index) => [model.id, index + 1]));
       const currentObj = getCurrentModelObject();
 
@@ -8570,9 +8718,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
       const groups = [
         { key: "standard", title: "⚡ Standart Modeller", items: all.filter((m) => (m.tier || "standard") === "standard" && !m.promoOnly) },
-        { key: "plus", title: "✨ Plus Modeller", items: all.filter((m) => m.tier === "plus" && !m.promoOnly) },
-        { key: "pro", title: "👑 PRO / ULTRA Modelleri", items: all.filter((m) => (m.tier === "pro" || m.tier === "ultra") && !m.promoOnly) },
-        { key: "apex", title: "🌌 Sadece APEX Modelleri", items: all.filter(m => m.tier === "apex") },
+
+        { key: "pro", title: "👑 Pro ve Ultra modelleri", items: all.filter((m) => (m.tier === "pro" || m.tier === "ultra") && !m.promoOnly) },
+        { key: "apex", title: "🌌 Apex ve Go+ Modelleri", items: all.filter(m => m.tier === "apex") },
         { key: "promo_only", title: "🎟 Özel / Promosyon Kodlu Modeller", items: all.filter((m) => m.tier !== "apex" && (m.tier === "promo_only" || m.promoOnly)) }
       ];
 
@@ -8582,13 +8730,13 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const isDisabled = !!m.disabled;
           const allowedForDisabled = isUserAllowedForDisabledModel(m);
           const unlocked = isModelUnlockedForCurrentUser(m);
-          const isSelected = getSelectedModels().some(x=>x.id===m.id) && unlocked;
+          const isSelected = nxSelectedIds.has(m.id) && unlocked;
           const gpCost = Math.max(0, normalizeGpNumber(m.gpCost, 0));
           const isPromoOnly = !!(m.promoOnly || m.tier === "promo_only");
-          const tierLabel = m.tier === "apex" ? "SADECE APEX" : isDisabled
+          const tierLabel = m.earlyGo ? "GO+ · ERKEN ERİŞİM" : m.tier === "apex" ? "APEX / GO+" : isDisabled
             ? (allowedForDisabled ? "ÖZEL İZİNLİ" : "KULLANIM DIŞI")
-            : (isPromoOnly ? "PROMO KODLU" : (m.tier === "ultra" ? "ULTRA" : (m.tier === "pro" ? "PRO / ULTRA" : (m.tier === "plus" ? "PLUS" : (gpCost > 0 ? `${gpCost} GP` : "STANDART")))));
-          const tierClass = m.tier === "apex" ? "apex-frame" : isPromoOnly ? "ultra" : (m.tier === "ultra" ? "ultra" : (m.tier === "pro" ? "pro" : (m.tier === "plus" ? "plus" : "")));
+            : (isPromoOnly ? "PROMO KODLU" : (m.tier === "ultra" ? "ULTRA" : (m.tier === "pro" ? "PRO VE ÜZERİ" : (gpCost > 0 ? `${gpCost} GP` : "STANDART"))));
+          const tierClass = m.tier === "apex" ? "apex-frame" : isPromoOnly ? "ultra" : (m.tier === "ultra" ? "ultra" : (m.tier === "pro" ? "pro" : ""));
 
           let actionHtml = "";
           if (isDisabled && !allowedForDisabled) {
@@ -8613,7 +8761,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
                   <span class="model-tier-tag ${tierClass}">${tierLabel}</span>
                 </div>
                 <div class="muted">${escapeHtml(m.desc || "")}</div>
-                <div class="muted">Kota: ${formatQuotaDecimal(getModelQuota(m).message)} puan/mesaj · ${formatQuotaDecimal(getModelQuota(m).image)} görsel · ${formatQuotaDecimal(getModelQuota(m).video)} video · ${formatQuotaDecimal(getModelQuota(m).file)} dosya</div>
+                <div class="muted">Kota: ${formatQuotaDecimal(getQuotaCost("message",[m]))} puan/mesaj · ${formatQuotaDecimal(getQuotaCost("image",[m]))} görsel · ${formatQuotaDecimal(getQuotaCost("video",[m]))} video · ${formatQuotaDecimal(getQuotaCost("file",[m]))} dosya</div>
                 <span class="model-score-pill">⭐ ${Math.max(0, Math.min(100, Number(m.score) || 0))}/100</span>
               </div>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -8630,7 +8778,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const id = btn.dataset.selectModel;
           const found = all.find((x) => x.id === id);
           if (!found || !isModelUnlockedForCurrentUser(found)) return;
-          if (dualMode) { dualModelIds=dualModelIds.includes(found.id)?dualModelIds.filter(x=>x!==found.id):[...dualModelIds.slice(-1),found.id]; } else persistSelectedModel(found.id);
+          if (dualMode) { dualModelIds=dualModelIds.includes(found.id)?dualModelIds.filter(x=>x!==found.id):[...dualModelIds.slice(isGoPlusActive()?-2:-1),found.id]; } else persistSelectedModel(found.id);
           updateActiveModelUI();
           renderModelPickerModal();
           renderLiveStatuses();
@@ -8648,7 +8796,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     async function unlockModelWithGp(model) {
-      if (model?.tier === "apex") return setModelPickerMsg("Bu model yalnızca aktif APEX üyeliğiyle kullanılır; GP ile açılamaz.");
+      if (model?.tier === "apex") return setModelPickerMsg("Bu model yalnızca aktif Apex veya Go+ üyeliğiyle kullanılır; GP ile açılamaz.");
       if (!currentUser || !model) return;
       if (!(await checkUserQuotaOrBlock())) return;
       if (model.disabled && !isUserAllowedForDisabledModel(model)) {
@@ -8780,6 +8928,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const promoCodeInp = document.getElementById("adminNewModelPromoCodeInput");
       const disChk = document.getElementById("adminNewModelDisabledChk");
       const allowedInp = document.getElementById("adminNewModelAllowedUsersInput");
+      nx("nxSecret").checked=nx("nxEarly").checked=false;nx("nxAudience").value="";
       const saveBtn = document.getElementById("adminAddModelBtn");
       if (idInp) idInp.value = "";
       if (nameInp) nameInp.value = "";
@@ -8806,6 +8955,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const promoCodeInp = document.getElementById("adminNewModelPromoCodeInput");
       const disChk = document.getElementById("adminNewModelDisabledChk");
       const allowedInp = document.getElementById("adminNewModelAllowedUsersInput");
+      nx("nxSecret").checked=!!m.onlySelected;nx("nxEarly").checked=!!m.earlyGo;nx("nxAudience").value=parseAllowedUsersList(m.audience).join(", ");
       const saveBtn = document.getElementById("adminAddModelBtn");
       if (idInp) idInp.value = m.id || "";
       if (nameInp) nameInp.value = m.name || "";
@@ -8832,6 +8982,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const isCustomOverride = customModelsCatalog.some((c) => c.id === m.id);
         const allowedList = parseAllowedUsersList(m.allowedUsers);
         const statusBadges = [
+          ...(m.earlyGo?["Go+ erken erişimi"]:[]), ...(m.onlySelected?["Sadece "+escapeHtml(parseAllowedUsersList(m.audience).join(", "))]:[]),
           `Ticket: ${escapeHtml((m.promoOnly || m.tier === "promo_only") ? "SADECE PROMO KOD" : (m.tier || "standard").toUpperCase())}`,
           m.tier === "apex" ? "Aktif APEX gerekli · GP ile açılamaz" : (m.promoOnly || m.tier === "promo_only") ? `Kod: ${escapeHtml(m.promoCode || "Yok")} (1 Kişilik)` : `GP Açma: ${formatGp(m.gpCost || 0)}`,
           `⭐ Puan: ${Math.max(0, Math.min(100, Number(m.score) || 0))}/100`,
@@ -8912,6 +9063,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (promoCode.includes("/")) return setAdminGiftMsg("Promosyon kodunda / karakteri kullanılamaz.");
 
       const id = editingId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `model-${Date.now()}`;
+      const audience=parseAllowedUsersList(nx("nxAudience").value);if(nx("nxSecret").checked&&!audience.length)return showAppNotice("En az bir kullanıcı gir.");
       const modelEntry = {
         id,
         name,
@@ -8922,6 +9074,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         promoCode: promoCode || "",
         disabled,
         allowedUsers,
+        onlySelected:nx("nxSecret").checked,audience,earlyGo:nx("nxEarly").checked,
         desc
       };
       const next = [...customModelsCatalog.filter((m) => m.id !== id), modelEntry];
@@ -9070,7 +9223,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           const mine = item.sender === currentUser;
           const time = new Date(item.createdAtClient).toLocaleTimeString("tr-TR", { hour: '2-digit', minute: '2-digit' });
           return `
-            <div class="bubble ${mine ? 'me' : ''} ${item.senderTier==='apex'?'apex-frame':''}" style="max-width: 85%; align-self: ${mine ? 'flex-end' : 'flex-start'}; border-color: rgba(139, 92, 246, 0.4);">
+            <div class="bubble ${mine ? 'me' : ''} ${item.senderTier==='goplus'?'nxGoBubble':item.senderTier==='apex'?'apex-frame':''}" style="max-width: 85%; align-self: ${mine ? 'flex-end' : 'flex-start'}; border-color: rgba(139, 92, 246, 0.4);">
               <div class="meta" style="color: #a78bfa;"><span>${item.sender === ADMIN_USER ? "🛠️ " : ""}${accountNameHtml(item.sender, item.senderDisplayName || item.sender || "Kullanıcı")}</span><span>${time}</span></div>
               <div class="text">${formatMarkdown(item.text)}</div>
             </div>
@@ -9098,7 +9251,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
       listenStatus();
       listenMessages();
-      listenPlusStatus();
+listenGoPlusStatus();nxRefresh();clearInterval(nxTicker);nxTicker=setInterval(nxTick,30000);nxListenInvitation();
       listenProStatus();
       listenUltraStatus();
       listenApexStatus();
@@ -9150,6 +9303,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           doc(db, "gpBalances", gpDocId(username)),
           doc(db, "plusMembers", plusDocId(username)),
           doc(db, "proMembers", plusDocId(username)),
+ doc(db,"apexMembers",plusDocId(username)),doc(db,"goplusMembers",plusDocId(username)),
           doc(db, "ultraMembers", plusDocId(username))
         ];
         const legacySnaps = await Promise.all(legacyRefs.map(ref => getDoc(ref)));
@@ -9242,6 +9396,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     async function logout() {
+      nxLogout();
       gloReset(true);
       userInventory = [];
       incomingTrades = [];
@@ -9254,7 +9409,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (unsubscribeMessages) unsubscribeMessages();
       if (unsubscribeThreads) unsubscribeThreads();
       if (unsubscribeStatus) unsubscribeStatus();
-      if (unsubscribePlusSelf) unsubscribePlusSelf();
+
       if (unsubscribeProSelf) unsubscribeProSelf();
       if (unsubscribeUltraSelf) { unsubscribeUltraSelf(); unsubscribeUltraSelf = null; }
       if (unsubscribeGifts) unsubscribeGifts();
@@ -9279,8 +9434,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       isAdmin = false;
       stopAccountNameListeners();
       currentUltra = null; currentApex=null; unsubscribeApexSelf?.(); unsubscribeApexSelf=null; dualModelIds=[]; dualMode=false;
+      currentGoPlus=null;unsubscribeGoPlusSelf?.();unsubscribeGoPlusSelf=null;
+ dualMode=false;dualModelIds=[];dualReplyTarget=null;
       currentPro = null;
-      currentPlus = null;
+
       selectedThread = null;
       chatOpen = true;
 
@@ -9324,20 +9481,20 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!plusPill || !proPill || !ultraPill) return;
       const ultraActive = currentUser && !isAdmin && hasUltraAccess();
       const proActive = currentUser && !isAdmin && isProActive(currentPro);
-      const plusActive = currentUser && !isAdmin && isPlusActive(currentPlus);
+
       ultraPill.classList.toggle("hidden", !ultraActive || isApexActive());
-      document.getElementById("apexPill").classList.toggle("hidden", !isApexActive()); userPill.classList.toggle("apex-frame",isApexActive());
+      document.getElementById("apexPill").classList.toggle("hidden", !isApexActive()||isGoPlusActive()); userPill.classList.toggle("apex-frame",isApexActive()&&!isGoPlusActive());
       proPill.classList.toggle("hidden", ultraActive || !proActive);
-      if (ultraActive) {
+      if (ultraActive&&!isApexActive()) {
         ultraPill.textContent = "👑 ULTRA";
         ultraPill.className = "pill ultra-badge";
-      } else if (proActive) {
+      } else if (proActive&&!ultraActive) {
         proPill.textContent = "PRO";
         proPill.className = "pill pro-active-tag";
       }
-      if (plusActive) {
-        plusPill.textContent = "Plus";
-        plusPill.className = "pill plus-active-tag";
+if(isGoPlusActive()){
+plusPill.textContent="✦ Go+";
+plusPill.className="pill nxGoPill";
         plusPill.classList.remove("hidden");
       } else if (!ultraActive && !proActive && currentUser && !isAdmin) {
         plusPill.textContent = "Standart";
@@ -9346,10 +9503,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       } else {
         plusPill.classList.add("hidden");
       }
-      userPill?.classList.toggle("ultra-member-frame", !!ultraActive);
+      userPill?.classList.toggle("ultra-member-frame", !!ultraActive&&!isApexActive());
       userPill?.classList.toggle("pro-member-frame", !!proActive && !ultraActive);
-      userPill?.classList.toggle("plus-member-frame", !!plusActive && !proActive && !ultraActive);
-      ultraComposerTools?.classList.toggle("hidden", !ultraActive);
+
+      ultraComposerTools?.classList.toggle("hidden", !ultraActive);const toolLabel=ultraComposerTools?.querySelector('.tool-label');if(toolLabel)toolLabel.textContent=isGoPlusActive()?'✦ Go+ Araçları':isApexActive()?'Apex Araçları':'👑 ULTRA Araçları';if(messageSearchInput)messageSearchInput.placeholder='Sohbette mesaj ara…';
       ultraThemeSection?.classList.toggle("hidden", !ultraActive);
       messageSearchBar?.classList.toggle("hidden", !(isAdmin || ultraActive));
       if (!ultraActive && !isAdmin && messageSearchInput && messageSearchInput.value) {
@@ -9373,59 +9530,61 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         plusStatusText.textContent = "Admin olarak Ticket kayıtlarını ve aktivasyon kodlarını yönetebilirsin.";
         return;
       }
-      const plusMs = getPlusRemainingMs(currentPlus);
-      const proMs = getProRemainingMs(currentPro);
-      const ultraMs = getUltraRemainingMs(currentUltra);
+
+
+
       const texts = [];
-      if(isApexActive()) texts.push("APEX aktif");
-      if (ultraMs > 0) texts.push(`ULTRA: ${formatDaysLeft(ultraMs)}`);
-      else if (proMs > 0) texts.push(`PRO: ${formatDaysLeft(proMs)}`);
-      if (plusMs > 0) texts.push(`Plus: ${formatDaysLeft(plusMs)}`);
-      plusStatusText.textContent = texts.length ? `Aktif: ${texts.join(" | ")}` : "Ticket kodunu girerek üyeliği aktifleştirebilirsin.";
+for(const [tier,ticket] of [['goplus',currentGoPlus],['apex',currentApex],['ultra',currentUltra],['pro',currentPro]]){
+ const left=gloTicketEnd(ticket,tier)-quotaClockNow();if(left>0)texts.push(nxLabels[tier]+' · '+formatDaysLeft(left));
+}
+
+
+
+      plusStatusText.textContent = texts.length ? `Aktif · ${texts.join(" | ")}` : "Ticket kodunu girerek üyeliği aktifleştirebilirsin.";
     }
 
-    let defaultPlusChecked = -1;
-    async function gloEnsureDefaultPlusOnce() {
-      if (defaultPlusChecked === gloViewGeneration) return;
-      defaultPlusChecked = gloViewGeneration;
-      await ensureDefaultPlusCode();
-    }
-    async function ensureDefaultPlusCode() {
-      if (!isAdmin) return;
-      try {
-        const ref = doc(db, "plusCodes", PLUS_SECRET_CODE);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          await setDoc(ref, {
-            code: PLUS_SECRET_CODE, daysGranted: DEFAULT_PLUS_DAYS, used: false,
-            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-          }, { merge: true });
-        }
-      } catch {}
-    }
 
-    function renderPlusAdminList() {
-      if (!plusAdminList || !isAdmin) return;
-      const rows = Array.from(plusMap.values())
-        .sort((a, b) => getPlusRemainingMs(b) - getPlusRemainingMs(a))
-        .map((data) => {
-          const ms = getPlusRemainingMs(data);
-          return `<div class="plus-row">
-            <div><strong>${accountNameHtml(data.username, data.username || "Bilinmeyen", data.id)}</strong><div class="muted">${ms > 0 ? "Aktif" : "Bitti"}</div></div>
-            <div style="text-align:right"><strong>${escapeHtml(formatDaysLeft(ms))}</strong></div>
-          </div>`;
-        });
-      plusAdminList.innerHTML = rows.length ? rows.join("") : '<div class="empty" style="padding:18px;">Kayıt yok.</div>';
-    }
 
-    function renderPlusCodeAdminList() {
-      if (!plusCodeAdminList || !isAdmin) return;
-      const rows = Array.from(plusCodeMap.values())
-        .map((data) => `<div class="plus-row">
-          <div><strong>${escapeHtml(data.code || data.id)}</strong><div class="muted">${data.daysGranted || 1} gün · ${data.used ? "Kullanıldı" : "Hazır"}</div></div>
-        </div>`);
-      plusCodeAdminList.innerHTML = rows.length ? rows.join("") : '<div class="empty" style="padding:18px;">Kod yok.</div>';
-    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     function renderProAdminList() {
       if (!proAdminList || !isAdmin) return;
@@ -9475,20 +9634,20 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     function startPlusAdminListeners() {
       if (!isAdmin) return;
-      if (!unsubscribePlusAdmin && gloWatchTicketList("plusAdminList")) {
-        unsubscribePlusAdmin = managedSnapshot("tickets:plusAdminList", plusCollectionRef, (snap) => {
-          plusMap = new Map();
-          snap.forEach((d) => plusMap.set(d.id, { id: d.id, ...d.data() }));
-          renderPlusAdminList();
-        });
-      }
-      if (!unsubscribePlusCodesAdmin && gloWatchTicketList("plusCodeAdminList")) {
-        unsubscribePlusCodesAdmin = managedSnapshot("tickets:plusCodeAdminList", plusCodeCollectionRef, (snap) => {
-          plusCodeMap = new Map();
-          snap.forEach((d) => plusCodeMap.set(d.id, { id: d.id, ...d.data() }));
-          renderPlusCodeAdminList();
-        });
-      }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       if (!unsubscribeProAdmin && gloWatchTicketList("proAdminList")) {
         unsubscribeProAdmin = managedSnapshot("tickets:proAdminList", proCollectionRef, (snap) => {
           proMap = new Map();
@@ -9527,8 +9686,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     function stopPlusAdminListeners() {
-      if (unsubscribePlusAdmin) { unsubscribePlusAdmin(); unsubscribePlusAdmin = null; }
-      if (unsubscribePlusCodesAdmin) { unsubscribePlusCodesAdmin(); unsubscribePlusCodesAdmin = null; }
+
+
       if (unsubscribeProAdmin) { unsubscribeProAdmin(); unsubscribeProAdmin = null; }
       if (unsubscribeProCodesAdmin) { unsubscribeProCodesAdmin(); unsubscribeProCodesAdmin = null; }
       if (unsubscribeUltraAdmin) { unsubscribeUltraAdmin(); unsubscribeUltraAdmin = null; }
@@ -9536,22 +9695,22 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (unsubscribeUltraRewardCodesAdmin) { unsubscribeUltraRewardCodesAdmin(); unsubscribeUltraRewardCodesAdmin = null; }
     }
 
-    async function createPlusCode() {
-      if (!isAdmin) return;
-      const code = normalizePlusCode(plusCreateCodeInput?.value);
-      const days = Number.parseInt(String(plusCreateDaysInput?.value || "1"), 10);
-      if (!code || days < 1) return setPlusCreateMsg("Geçerli kod ve gün gir.");
-      await setDoc(doc(db, "plusCodes", code), {
-        code, daysGranted: days, used: false, createdBy: currentUser,
-        createdAt: serverTimestamp(), createdAtClient: Date.now()
-      });
-      setPlusCreateMsg(`Kod oluşturuldu: ${code}`, true);
-      if (plusCreateCodeInput) plusCreateCodeInput.value = "";
-    }
+
+
+
+
+
+
+
+
+
+
+
+
 
     async function createProCode() {
       if (!isAdmin) return;
-      const code = normalizePlusCode(proCreateCodeInput?.value);
+      const code = normalizeProCode(proCreateCodeInput?.value);
       const days = Number.parseInt(String(proCreateDaysInput?.value || "30"), 10);
       const maxUses = Number.parseInt(String(proCreateUsesInput?.value || "1"), 10);
       if (!code || days < 1 || maxUses < 1) return setProCreateMsg("Geçerli bilgiler gir.");
@@ -9746,42 +9905,42 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       finally { ultraRewardRedeemBtn.disabled = false; }
     }
 
-    async function activatePlus() {
-      if (!currentUser) return;
-      const code = normalizePlusCode(plusCodeInput.value || "");
-      if (!code) return setPlusMsg("Kod gir.");
-      plusActivateBtn.disabled = true;
-      try {
-        const result = await runTransaction(db, async (tx) => {
-          const codeRef = doc(db, "plusCodes", code);
-          const codeSnap = await tx.get(codeRef);
-          if (!codeSnap.exists() || codeSnap.data()?.used) throw new Error("Kod geçersiz veya kullanılmış.");
-          const days = Number.parseInt(String(codeSnap.data()?.daysGranted ?? 1), 10);
-          const memberRef = doc(db, "plusMembers", plusDocId(currentUser));
-          const memberSnap = await tx.get(memberRef);
-          const currentUntil = memberSnap.exists() && memberSnap.data()?.plusUntil?.toDate ? memberSnap.data().plusUntil.toDate() : null;
-          const base = currentUntil ? Math.max(Date.now(), currentUntil.getTime()) : Date.now();
-          const plusUntil = new Date(base + days * DAY_MS);
 
-          tx.set(codeRef, { used: true, usedBy: currentUser, usedAt: serverTimestamp() }, { merge: true });
-          tx.set(memberRef, {
-            username: currentUser, usernameKey: normalizeKey(currentUser),
-            plusUntil: Timestamp.fromDate(plusUntil), isActive: true, updatedAt: serverTimestamp()
-          }, { merge: true });
-          return { days };
-        });
-        setPlusMsg(`Plus aktif edildi. (${result.days} gün)`, true);
-        plusCodeInput.value = "";
-      } catch (err) {
-        setPlusMsg(err?.message || "Hata.");
-      } finally {
-        plusActivateBtn.disabled = false;
-      }
-    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     async function activatePro() {
       if (!currentUser) return;
-      const code = normalizePlusCode(proCodeInput.value || "");
+      const code = normalizeProCode(proCodeInput.value || "");
       if (!code) return setProMsg("PRO kodunu girin.");
       proActivateBtn.disabled = true;
       try {
@@ -9805,7 +9964,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           }, { merge: true });
           return { days };
         });
-        setProMsg(`PRO +++ aktif edildi. (${result.days} gün)`, true);
+        setProMsg(`Pro aktif edildi. (${result.days} gün)`, true);
         proCodeInput.value = "";
       } catch (err) {
         setProMsg(err?.message || "Hata.");
@@ -9816,10 +9975,10 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
 
     async function openPlusPanel() {
       setPlusPanelOpen(true);
-      clearPlusMsg();
-      clearPlusCreateMsg();
+
+
       updatePlusStatusText();
-      if (isAdmin) { startPlusAdminListeners(); void gloEnsureDefaultPlusOnce(); }
+      if (isAdmin) { startPlusAdminListeners();  }
     }
 
     function closePlusPanel() {
@@ -9898,7 +10057,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (thEl) thEl.textContent = thRem;
       if (anEl) anEl.textContent = anRem;
       const modeTitle = document.querySelector('#settingsModal .image-modal-title');
-      if (modeTitle) modeTitle.textContent = isApexActive() ? "Ayarlar · APEX" : hasUltraAccess() ? "Ayarlar · ULTRA" : (isProActive(currentPro) ? "Ayarlar · PRO" : "Ayarlar");
+      if (modeTitle) modeTitle.textContent = isGoPlusActive()?"Ayarlar · Go+":isApexActive() ? "Ayarlar · APEX" : hasUltraAccess() ? "Ayarlar · ULTRA" : (isProActive(currentPro) ? "Ayarlar · PRO" : "Ayarlar");
       applyUltraTheme();
       updateUserQuotaUI();
     }
@@ -9906,7 +10065,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     async function sendMessage() {
       const text = messageInput.value.trim();
       if (!isAdmin && text.toLocaleLowerCase("tr-TR") === "/ekipman") { messageInput.value = ""; charCount.textContent = "0"; return gloEquipmentCommand(); }
-      if (!isAdmin && dualMode && getSelectedModels().length!==2) return showAppNotice("Çift model için iki farklı açık model seç.");
+      if (!isAdmin && dualMode && getSelectedModels().length<2) return showAppNotice("En az iki farklı açık model seç.");
       const threadId = isAdmin ? selectedThread : currentUser;
 
       if (!threadId) return showAppNotice("Önce bir sohbet seç.");
@@ -9947,7 +10106,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           ...getMessageIdentityFields(),
           recipient: isAdmin ? threadId : ADMIN_USER,
           kind: "text",
-          modelId: isAdmin ? "" : activeModel.id,
+          modelId: isAdmin ? "" : (activeModels[0]?.id || activeModel.id),
           modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
           modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: simulation ? "Co" : text.startsWith("*") ? "Canlı Kod (*)" : "Mesaj",
@@ -9958,7 +10117,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           createdAtClient: Date.now(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + DAY_MS))
         }, "message", activeModels);
-        if(isAdmin && document.getElementById("clearStatusesOnSend").checked) await changeLiveStatus("clear",null,threadId);
+if(isAdmin)await nxAnswered(threadId);
         messageInput.value = "";
         charCount.textContent = "0";
         setTimeout(scrollToBottomFast, 10);
@@ -9986,7 +10145,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           sender: currentUser,
           ...getMessageIdentityFields(),
           recipient: isAdmin ? threadId : ADMIN_USER,
-          modelId: isAdmin ? "" : activeModel.id,
+          modelId: isAdmin ? "" : (activeModels[0]?.id || activeModel.id),
           modelName: isAdmin ? "" : activeModels.map(m=>m.name).join(" + "),
           modelIds: isAdmin ? [] : activeModels.map(m=>m.id), models: isAdmin ? [] : activeModels.map(m=>({id:m.id,name:m.name})),
           actionKind: "Resim Gönderimi",
@@ -10241,18 +10400,18 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       });
     }
 
-    function listenPlusStatus() {
-      if (unsubscribePlusSelf) unsubscribePlusSelf();
-      if (!currentUser || isAdmin) return;
-      unsubscribePlusSelf = managedSnapshot("core", doc(db, "plusMembers", plusDocId(currentUser)), (snap) => {
-        currentPlus = snap.exists() ? { id: snap.id, ...snap.data() } : null;
-        updateComposerState();
-        updatePlusStatusText();
-        updatePlusPill();
-        updateGpBonusText();
-        updateSettingsUI();
-      });
-    }
+
+
+
+
+
+
+
+
+
+
+
+
 
     function listenProStatus() {
       if (unsubscribeProSelf) unsubscribeProSelf();
@@ -10283,20 +10442,29 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
 
     function listenStatus() {
+ let nxLastCatalog=null;
       if (unsubscribeStatus) unsubscribeStatus();
       unsubscribeStatus = managedSnapshot("core", statusDocRef, (snap) => {
         const d = snap.exists() ? (snap.data() || {}) : {};
         liveStatuses = d.liveStatuses || {}; renderLiveStatuses();
+      nxFeatures=d.ticketFeatures||{};nxPaintFeatures();
+ nxPreview=d.goPreview||{};nxPreviewForm();
         gloConfigObserved(d.gloV2);
         gloObserveCataloguePurges(d.gloCatalogPurges);
         gloDeletionObserved(d.gloDeleteRev);
         chatOpen = d.open !== false;
+        const nxNextCatalog=JSON.stringify([d.customModels,d.modelQuotaOverrides,d.quotaCapacities,d.gloV2?.effects]);
+        if(nxLastCatalog===nxNextCatalog){updateComposerState();nxRefresh();return}
+        nxLastCatalog=nxNextCatalog;
+
         customModelsCatalog = Array.isArray(d.customModels) ? d.customModels : [];
         quotaCapacities=normalizeQuotaCapacities(d.quotaCapacities,d.quotaCapacityVersion);
         modelQuotaOverrides=normalizeModelQuotaOverrides(d.modelQuotaOverrides);
         if (isAdmin) setQuotaRateInputs();
         updateComposerState();
         renderAdminCustomModelsList();
+      nxRefresh();
+ updateActiveModelUI();
         renderModelPickerModal();
       });
     }
@@ -10477,9 +10645,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     });
 
     plusCloseBtn.addEventListener("click", closePlusPanel);
-    plusActivateBtn.addEventListener("click", activatePlus);
+
     proActivateBtn.addEventListener("click", activatePro);
-    plusCreateBtn?.addEventListener("click", createPlusCode);
+
     proCreateBtn?.addEventListener("click", createProCode);
     ultraActivateBtn?.addEventListener("click", () => void activateUltra());
     ultraCreateBtn?.addEventListener("click", () => void createUltraCode());
@@ -10764,9 +10932,15 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         currentApex=snap.exists()?snap.data():null; updateComposerState(); checkAndResetRights(); updateGpBonusText(); updatePlusPill(); updatePlusStatusText(); updateSettingsUI(); updateActiveModelUI(); renderModelPickerModal();
       });
     }
+    function listenGoPlusStatus(){
+      unsubscribeGoPlusSelf?.(); if(!currentUser||isAdmin)return;
+      unsubscribeGoPlusSelf=managedSnapshot('core',doc(db,'goplusMembers',plusDocId(currentUser)),snap=>{
+        currentGoPlus=snap.exists()?snap.data():null;nxRefresh();renderLiveStatuses(); updateComposerState(); checkAndResetRights(); updateGpBonusText(); updatePlusPill(); updatePlusStatusText(); updateSettingsUI(); updateActiveModelUI(); renderModelPickerModal();
+      });
+    }
     function getSelectedModels(){
       const all=getAllModels(); const available=all.filter(isModelUnlockedForCurrentUser);
-      if(dualMode && (isApexActive()||available.length>=2)) return dualModelIds.map(id=>available.find(m=>m.id===id)).filter(Boolean).slice(0,2);
+      if(dualMode) return dualModelIds.map(id=>available.find(m=>m.id===id)).filter(Boolean).slice(0,isGoPlusActive()?3:2);
       return [getCurrentModelObject()];
     }
     let dualMode=false,dualModelIds=[];
@@ -10776,17 +10950,19 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const coRequest = coCurrentChatRequest();
       const hiddenForCo = coRequest || !isAdmin && !dualMode && coSelectedChatModel();
       coToggle('coChatWaiting',!isAdmin && !!coRequest && !messageCache.has('co_reply_'+coRequest.id));
-      const rows=!hiddenForCo && Array.isArray(liveStatuses[threadForStatus()])?liveStatuses[threadForStatus()]:[];
+      const rawRows=!hiddenForCo && Array.isArray(liveStatuses[threadForStatus()])?liveStatuses[threadForStatus()]:[];
+      const rows=rawRows.filter(r=>!r.eta);nxShowTime(rawRows.find(r=>r.eta)?.eta);
       document.getElementById('liveStatusRows').innerHTML=rows.map(r=>`<div class="live-state"><span class="live-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${escapeHtml(r.text)}</span>${isAdmin?`<button type="button" data-remove-status="${escapeHtml(r.id)}" aria-label="Durumu sil">×</button>`:''}</div>`).join('');
       document.getElementById('liveAdminBar').classList.toggle('hidden',!isAdmin || hiddenForCo);
-      renderDualReply();
+if(nx("nxEtaForm"))nx("nxEtaForm").hidden=!isAdmin||!selectedThread||!!hiddenForCo;      renderDualReply();
+
     }
     async function changeLiveStatus(action,value,thread=threadForStatus()){
       if(!isAdmin||!thread)return;
       try{await runTransaction(db,async tx=>{
         const snap=await tx.get(statusDocRef), data=snap.data()||{}, map={...(data.liveStatuses||{})};
         const rows=Array.isArray(map[thread])?map[thread]:[];
-        if(action==='add'){
+        if(action==='estimate'){map[thread]=rows.filter(r=>!r.eta);if(value)map[thread].push({eta:value,id:'eta'});if(!map[thread].length)delete map[thread];}else if(action==='add'){
           const text=String(value||'').trim().slice(0,160);if(!text||rows.length>=8||rows.some(r=>r.text===text))return;
           map[thread]=[...rows,{id:crypto.randomUUID(),text,createdAt:Date.now()}];
         }else {const next=action==='clear'?[]:rows.filter(r=>r.id!==value);if(next.length===rows.length)return;if(next.length)map[thread]=next;else delete map[thread];}
@@ -10797,20 +10973,21 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let dualReplyTarget=null;
     function renderDualReply(){
       const el=document.getElementById('dualReplyPanel');if(!isAdmin){el.classList.add('hidden');return;}
-      const latest=Array.from(messageCache.values()).filter(m=>m.threadId===selectedThread && m.sender!==ADMIN_USER && m.models?.length===2).sort((a,b)=>(b.createdAtClient||0)-(a.createdAtClient||0))[0];
+      const latest=Array.from(messageCache.values()).filter(m=>m.threadId===selectedThread && m.sender!==ADMIN_USER && [2,3].includes(m.models?.length) && !messageCache.has("dual_reply_"+m.id)).sort((a,b)=>(b.createdAtClient||0)-(a.createdAtClient||0))[0];
       if(!latest){el.classList.add('hidden');dualReplyTarget=null;return;}
       el.classList.remove('hidden');if(dualReplyTarget?.id===latest.id)return;dualReplyTarget=latest;
-      document.getElementById('dualReplyQuestion').textContent=String(latest.text||'Ekli istek').slice(0,160);
+      nx("nxThird").hidden=latest.models.length!==3;
+      document.getElementById('dualReplyQuestion').textContent=String(latest.text||'Ekli istek').slice(0,160);nx("dualReplyPanel").querySelector("summary").textContent=latest.models.length+" model için yanıt yaz";
       latest.models.forEach((m,i)=>{document.getElementById('dualReplyLabel'+i).textContent=m.name;document.getElementById('dualReplyText'+i).value='';});
     }
     async function sendDualReply(){
       if(!isAdmin||!dualReplyTarget||dualReplyTarget.threadId!==selectedThread)return;
-      const target=dualReplyTarget, answers=[0,1].map(i=>document.getElementById('dualReplyText'+i).value.trim());
-      if(answers.some(a=>!a))return showAppNotice('Her iki modelin yanıtını doldur.');
+      const target=dualReplyTarget, answers=target.models.map((_,i)=>document.getElementById('dualReplyText'+i).value.trim());
+      if(answers.some(a=>!a))return showAppNotice('Seçilen tüm modellerin yanıtını doldur.');
       const btn=document.getElementById('dualReplySend');btn.disabled=true;
       try{await setDoc(doc(db,'messages','dual_reply_'+target.id),{threadId:selectedThread,sender:currentUser,recipient:selectedThread,...getMessageIdentityFields(),kind:'text',text:target.models.map((m,i)=>`## 🤖 ${m.name}\n${answers[i]}`).join('\n\n---\n\n'),replyTo:target.id,modelResponses:target.models.map((m,i)=>({modelId:m.id,modelName:m.name,text:answers[i]})),createdAt:serverTimestamp(),createdAtClient:Date.now(),expiresAt:Timestamp.fromDate(new Date(Date.now()+DAY_MS))});
-      if(document.getElementById('clearStatusesOnSend').checked)await changeLiveStatus('clear',null,selectedThread);
-      [0,1].forEach(i=>document.getElementById('dualReplyText'+i).value='');}catch(e){showAppNotice(e.message);}finally{btn.disabled=false;}
+await nxAnswered(target.threadId);
+      if(dualReplyTarget?.id===target.id){dualReplyTarget=null;nx('dualReplyPanel').classList.add('hidden')}renderDualReply();}catch(e){showAppNotice(e.message);}finally{btn.disabled=false;}
     }
 
     // Bounded UTF-16 chunks keep UTF-8 documents below the Firestore 1 MiB limit.
@@ -10838,8 +11015,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       apexActivateBtn.onclick=()=>activateApex();apexCreateBtn.onclick=()=>createApexCode();
       const records=document.createElement('div');records.innerHTML='<button id="apexRefreshAdmin" type="button" class="btn secondary">APEX üyelerini ve kodlarını getir</button><div id="apexAdminRecords" class="plus-admin-list"></div>';apexCreateMsg.after(records);document.getElementById('apexRefreshAdmin').onclick=refreshApexAdmin;
 
-      const info=document.createElement('div');info.className='plus-feature';info.textContent='🌌 APEX: %15 mağaza indirimi · günlük +6 GP · 6 saatte 50 Düşünme + 50 Analiz · 2 MB atölye · animasyonlu temalar';apexMsg.after(info);
-      document.getElementById('dualModeToggle').onchange=e=>{const models=getAllModels().filter(isModelUnlockedForCurrentUser);if(e.target.checked&&!isApexActive()&&models.length<2){e.target.checked=false;return setModelPickerMsg('İki açık model veya APEX gerekli.');}dualMode=e.target.checked;dualModelIds=dualMode?[getCurrentModelObject().id]:[];updateActiveModelUI();renderModelPickerModal();};
+
+nx("dualModeToggle").onchange=e=>{const available=getAllModels().filter(isModelUnlockedForCurrentUser);if(e.target.checked&&available.length<2){e.target.checked=false;return setModelPickerMsg("İki açık model gerekli.");}dualMode=e.target.checked;dualModelIds=dualMode?[getCurrentModelObject().id]:[];updateActiveModelUI();renderModelPickerModal();renderLiveStatuses();};
       document.getElementById('liveAdminBar').addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b)void changeLiveStatus('add',b.dataset.status);});
       document.getElementById('liveStatusAdd').onclick=()=>{void changeLiveStatus('add',document.getElementById('liveStatusCustom').value);document.getElementById('liveStatusCustom').value='';};
       document.getElementById('liveStatusClear').onclick=()=>changeLiveStatus('clear');
@@ -10857,6 +11034,78 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         box.innerHTML='<strong>APEX üyeleri</strong>'+members.docs.map(d=>{const m=d.data();return `<div class="plus-row"><span>${accountNameHtml(m.username, m.username || d.id, d.id)}</span><small>${escapeHtml(formatDaysLeft((m.apexUntil?.toMillis?.()||0)-Date.now()))}</small></div>`;}).join('')+'<strong>APEX kodları</strong>'+codes.docs.map(d=>{const c=d.data();return `<div class="plus-row"><span>${escapeHtml(c.code||d.id)}</span><small>${Number(c.daysGranted)||0} gün · ${Number(c.usedCount)||0}/${Number(c.maxUses)||1}</small></div>`;}).join('');apexAdminCacheAt=Date.now();
       }catch(e){box.textContent=e.message;}
     }
+    async function createGoPlusCode() {
+      if (!isAdmin) return;
+      const code = normalizeGoPlusCode(goplusCreateCodeInput?.value || "");
+      const days = Math.max(1, Math.min(3650, Number.parseInt(goplusCreateDaysInput?.value || "30", 10) || 30));
+      const maxUses = Math.max(1, Math.min(10000, Number.parseInt(goplusCreateUsesInput?.value || "1", 10) || 1));
+      if (!code) return setGoPlusCreateMsg("Go+ kodu gir.");
+      if (!/^[A-Z0-9_-]{3,100}$/.test(code)) return setGoPlusCreateMsg("Kod 3-100 karakter olmalı; yalnızca A-Z, 0-9, - ve _ kullan.");
+      goplusCreateBtn.disabled = true;
+      try {
+        const codeRef = doc(db, "goplusCodes", code);
+        await runTransaction(db, async tx=>{ if((await tx.get(codeRef)).exists()) throw new Error("Bu Go+ kodu zaten var."); tx.set(codeRef, { code, daysGranted: days, maxUses, usedCount: 0, createdBy: currentUser, createdAt: serverTimestamp(), createdAtClient: Date.now() }); });
+        setGoPlusCreateMsg(`Go+ kodu oluşturuldu: ${code} · ${days} gün · ${maxUses} hesap`, true);
+        goplusCreateCodeInput.value = "";goplusAdminCacheAt=0;
+      } catch (err) { setGoPlusCreateMsg(err?.message || "Go+ kodu oluşturulamadı."); }
+      finally { goplusCreateBtn.disabled = false; }
+    }
+    function setGoPlusMsg(text, ok = false) {
+      if (!goplusMsg) return;
+      goplusMsg.textContent = text || "";
+      goplusMsg.style.color = ok ? "#d7ffe0" : "#ffb4b4";
+    }
+    function setGoPlusCreateMsg(text, ok = false) {
+      if (!goplusCreateMsg) return;
+      goplusCreateMsg.textContent = text || "";
+      goplusCreateMsg.style.color = ok ? "#d7ffe0" : "#ffb4b4";
+    }
+    async function activateGoPlus() {
+      if (!currentUser || isAdmin) return;
+      const code = normalizeGoPlusCode(goplusCodeInput?.value || "");
+      if (!code) return setGoPlusMsg("Go+ kodunu gir.");
+      goplusActivateBtn.disabled = true;
+      try {
+        const result = await runTransaction(db, async (tx) => {
+          const codeRef = doc(db, "goplusCodes", code);
+          const codeSnap = await tx.get(codeRef);
+          if (!codeSnap.exists()) throw new Error("Go+ kodu bulunamadı.");
+          const codeData = codeSnap.data();
+          if ((Number(codeData.usedCount) || 0) >= (Number(codeData.maxUses) || 1)) throw new Error("Go+ kodunun kullanım limiti dolmuş.");
+          const claimRef = doc(db, "goplusCodeClaims", encodeURIComponent(`${code}__${normalizeKey(currentUser)}`));
+          const claimSnap = await tx.get(claimRef);
+          if (claimSnap.exists()) throw new Error("Bu hesap bu Go+ kodunu daha önce kullanmış.");
+          const memberRef = doc(db, "goplusMembers", plusDocId(currentUser));
+          const memberSnap = await tx.get(memberRef);
+          const currentUntil = memberSnap.exists() && memberSnap.data()?.goplusUntil?.toDate ? memberSnap.data().goplusUntil.toDate() : null;
+          const base = currentUntil ? Math.max(Date.now(), currentUntil.getTime()) : Date.now();
+          const days = Math.max(1, Math.min(3650, Number.parseInt(String(codeData.daysGranted ?? 30), 10) || 30));
+          const goplusUntil = new Date(base + days * DAY_MS);
+          tx.set(codeRef, { usedCount: (Number(codeData.usedCount) || 0) + 1, lastUsedBy: currentUser, updatedAt: serverTimestamp() }, { merge: true });
+          tx.set(claimRef, { code, username: currentUser, claimedAt: serverTimestamp() });
+          tx.set(memberRef, { username: currentUser, usernameKey: normalizeKey(currentUser), goplusUntil: Timestamp.fromDate(goplusUntil), isActive: true, updatedAt: serverTimestamp() }, { merge: true });
+          return { days };
+        });
+        setGoPlusMsg(`✦ Go+ ${result.days} gün için etkinleştirildi.`, true);
+        goplusCodeInput.value = "";
+      } catch (err) { setGoPlusMsg(err?.message || "Go+ aktifleştirilemedi."); }
+      finally { goplusActivateBtn.disabled = false; }
+    }
+    let goplusAdminCacheAt=0;
+    async function refreshGoPlusAdmin(){
+      if(!isAdmin)return;
+      if(Date.now()-goplusAdminCacheAt<60000)return;
+      const box=document.getElementById('goplusAdminRecords');box.textContent='Yükleniyor…';
+      try{const [members,codes]=await Promise.all([getDocs(query(collection(db,'goplusMembers'),limit(100))),getDocs(query(collection(db,'goplusCodes'),limit(100)))]);
+        box.innerHTML='<strong>Go+ üyeleri</strong>'+members.docs.map(d=>{const m=d.data();return `<div class="plus-row"><span>${accountNameHtml(m.username, m.username || d.id, d.id)}</span><small>${escapeHtml(formatDaysLeft((m.goplusUntil?.toMillis?.()||0)-Date.now()))}</small></div>`;}).join('')+'<strong>Go+ kodları</strong>'+codes.docs.map(d=>{const c=d.data();return `<div class="plus-row"><span>${escapeHtml(c.code||d.id)}</span><small>${Number(c.daysGranted)||0} gün · ${Number(c.usedCount)||0}/${Number(c.maxUses)||1}</small></div>`;}).join('');goplusAdminCacheAt=Date.now();
+      }catch(e){box.textContent=e.message;}
+    }
+function nxSetupCodes(){      const gift=document.getElementById('adminGiftApexBtn').parentElement;
+      const block=document.createElement('div');block.className='plus-box';block.innerHTML='<strong>✦ Go+ Süresi</strong><input id="adminGiftGoPlusDays" class="gp-input" type="number" min="1" max="3650" value="30"><button id="adminGiftGoPlusBtn" class="btn" type="button">Go+ Ver</button>';gift.after(block);
+      document.getElementById('adminGiftGoPlusBtn').onclick=()=>grantAdminMembership('goplus');
+      goplusActivateBtn.onclick=()=>activateGoPlus();goplusCreateBtn.onclick=()=>createGoPlusCode();
+      const records=document.createElement('div');records.innerHTML='<button id="goplusRefreshAdmin" type="button" class="btn secondary">Go+ üyelerini ve kodlarını getir</button><div id="goplusAdminRecords" class="plus-admin-list"></div>';goplusCreateMsg.after(records);document.getElementById('goplusRefreshAdmin').onclick=refreshGoPlusAdmin;
+}
     // Hesap adı sabit veri kimliğinden ayrılır. Eski kimlik, tüm geçmiş ve varlıkların anahtarıdır.
     const displayedAccountNames = new Map();
     const observedAccountNames = new Set();
@@ -10959,7 +11208,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const rootId = await getAccountDocumentId(user), nextId = await getAccountDocumentId(name);
         const rootRef = doc(db, PASSWORD_CREDENTIALS_COLLECTION, rootId), nextRef = doc(db, PASSWORD_CREDENTIALS_COLLECTION, nextId);
         const balRef = doc(db, "gpBalances", gpDocId(user));
-        const legacy = ["gpBalances","plusMembers","proMembers","ultraMembers","apexMembers"].map(c => doc(db,c,safeDocId(name)));
+        const legacy = ["gpBalances","plusMembers","proMembers","ultraMembers","apexMembers","goplusMembers"].map(c => doc(db,c,safeDocId(name)));
         await runTransaction(db, async tx => {
           const root = await tx.get(rootRef), bal = await tx.get(balRef);
           const next = nextId === rootId ? root : await tx.get(nextRef);
@@ -11066,7 +11315,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         const deletionRev = (await getDocFromServer(statusDocRef)).data()?.gloDeleteRev?.token;
         const catalog = (await getDocs(collection(db,"gpProducts"))).docs.filter(row => !row.data().gloDeleting);
         if(catalog.length>400) throw new Error("400'den fazla ürün var; tek atomik işlem sınırı nedeniyle hesap oluşturulmadı.");
-        const tiers=["plus","pro","ultra","apex"], balanceRef=doc(db,"gpBalances",gpDocId(username));
+        const tiers=["pro","ultra","apex","goplus"], balanceRef=doc(db,"gpBalances",gpDocId(username));
         const tierRefs=tiers.map(t=>doc(db,`${t}Members`,plusDocId(username)));
         const until=Timestamp.fromMillis(serverMs+365*DAY_MS);
         await runTransaction(db,async tx=>{
@@ -11075,7 +11324,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           gloRequire(deletionRev === currentRev,"Katalog değişti. OP hesabı oluşturmayı yeniden dene.");
           if(checks.some(d=>d.exists())) throw new Error("Bu isim kayıtlı veya eski hesap verileri var.");
           tx.set(ref,{username,usernameKey:normalizeKey(username),passwordHash:hash,passwordSalt:salt,passwordIterations:PASSWORD_HASH_ITERATIONS,credentialVersion:1,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),opAccount:true});
-          tx.set(balanceRef,{username,usernameKey:normalizeKey(username),gp:1000000,up:1000000,opAccount:true,quotaUsed:0,quotaMax:getQuotaCapacity("apex"),quotaCycleStartedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+          tx.set(balanceRef,{username,usernameKey:normalizeKey(username),gp:1000000,up:1000000,opAccount:true,quotaUsed:0,quotaMax:getQuotaCapacity("goplus"),quotaCycleStartedAt:serverTimestamp(),updatedAt:serverTimestamp()});
           tiers.forEach((tier,i)=>tx.set(tierRefs[i],{username,usernameKey:normalizeKey(username),[`${tier}Until`]:until,isActive:true,updatedAt:serverTimestamp()}));
           catalog.forEach(d=>{
             const p=d.data(), base=normalizeGpNumber(p.priceGp,0), box=p.itemCategory==="box";
@@ -11093,8 +11342,8 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const tier = document.getElementById("adminTicketDeleteTier").value;
       const button = document.getElementById("adminTicketDeleteBtn");
       const message = document.getElementById("adminTicketDeleteMsg");
-      if (button.disabled || !name || !["plus", "pro", "ultra", "apex"].includes(tier)) return;
-      const label = tier === "plus" ? "Plus" : tier.toUpperCase();
+      if (button.disabled || !name || !["pro", "ultra", "apex", "goplus"].includes(tier)) return;
+const label=QUOTA_TIER_LABELS[tier];
       button.disabled = true;
       message.textContent = "";
       try {
@@ -11117,7 +11366,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         });
         if (!isAdmin || session !== quotaSession) return;
         message.textContent = displayName + " hesabının " + label + " Ticket’ı silindi.";
-        if (tier === "apex") {
+if(tier==="goplus"){goplusAdminCacheAt=0;nx("goplusAdminRecords").replaceChildren();}        if (tier === "apex") {
           apexAdminCacheAt = 0;
           const records = document.getElementById("apexAdminRecords");
           if (plusPanelOpen && records?.childElementCount) void refreshApexAdmin();
@@ -11239,6 +11488,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return { id, clear:() => gloSessionSet(key, null) };
     }
     function gloReset(logout = false) {
+
       gbResetUi();
       coReset();
       if (logout && currentUser) gloSessionSet(`gloV2_note_${gpDocId(currentUser)}`, null);
@@ -11256,7 +11506,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloNoteSessionChecked = false;
       gloCurrentEquipment = null;
       gloResetTradePicks();
-      gloGearMissingReads.clear();
+      gloGearMissingReads.clear();nxArchivedGear.clear();
       gloGearUnavailable.clear();
       gloGearPurchase = "";
       gloGearEditId = "";
@@ -11417,7 +11667,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!currentUser || isAdmin) return;
       const generation = gloViewGeneration;
       const date = new Date(quotaClockNow()).toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"});
-      const key = `${date}:${isApexActive()}:${hasUltraAccess()}:${isPlusActive(currentPlus)}:${isProActive(currentPro)}`;
+      const key = `${date}:${isApexActive()}:${hasUltraAccess()}:${isGoPlusActive()}:${isProActive(currentPro)}`;
       if (gloAutoBonusKey === key && Date.now() - gloAutoBonusAt < 900000) return;
       if (gloAutoBonusTask) return gloAutoBonusTask;
       // Mağaza tekrar açıldığında aynı gün ve üyelik durumu için ödül belgesini yeniden okuma.
@@ -11862,7 +12112,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function gloWatchTicketList(id) { return !("IntersectionObserver" in window) || gloTicketListVisible.has(id); }
     function gloInitPanelReadManagement() {
       if (!("IntersectionObserver" in window)) return;
-      const lists = [plusAdminList,plusCodeAdminList,proAdminList,proCodeAdminList,ultraAdminList,ultraCodeAdminList,ultraRewardAdminList];
+      const lists = [proAdminList,proCodeAdminList,ultraAdminList,ultraCodeAdminList,ultraRewardAdminList];
       const visibility = new IntersectionObserver(entries => {
         for (const entry of entries) {
           for (const list of lists.filter(node => node?.parentElement === entry.target)) {
@@ -12568,7 +12818,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
           if (data.gloCraftOperation === intent.id || prior.exists()) return;
           const latest = recipeSnap.data(), product = productSnap.data();
           gloRequire(latest?.active && !latest.gloDeleting && latest.signature === signature && gloSignature(latest.items) === signature && gloRecipeEnabled(latest,product,recipeSnap.pack), "Tarif değişti veya üretime kapatıldı.");
-          gloRequire(materialSnaps.every(snap => snap.exists() && !snap.data().archived),"Tarifte kullanım dışı malzeme bulunuyor.");
+          gloRequire(materialSnaps.every(snap => snap.exists() && !snap.data().gloDeleting),"Tarifte kullanım dışı malzeme bulunuyor.");
           const current = gloFactoryFee(data,await gloLiveConfig(tx,data));
           guard();
           gloRequire(gloLevel(data) === expectedLevel && current.currency === fee.currency && current.price === fee.price, "Seviye veya üretim ücreti değişti. Yeniden onayla.");
@@ -12719,7 +12969,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const busy = gloBusy.has(`${gloViewGeneration}:loadout`);
       gloEl("gloEquipmentCards").innerHTML = gear.map(item => {
         const equipped = worn.includes(item.id), online = item.active && active.includes(item.id);
-        const state = item.missing ? "Katalog kaydı bulunamadı" : item.archived ? "Arşivde · Kullanılamıyor" : !item.active ? "Pasif · Kullanılamıyor" : online ? "Kuşanıldı" : equipped ? "Beklemede · Yuva sınırı" : active.length >= limit ? "Boş ekipman yuvası yok" : "Envanterinde";
+        const state = item.missing ? "Katalog kaydı bulunamadı" : item.archived && item.active ? (online?"Arşiv · Kuşanıldı":"Arşiv · Kullanılabilir") : !item.active ? "Pasif · Kullanılamıyor" : online ? "Kuşanıldı" : equipped ? "Beklemede · Yuva sınırı" : active.length >= limit ? "Boş ekipman yuvası yok" : "Envanterinde";
         const canEquip = item.active && active.length < limit;
         const ticketStatus = gloHasTicketMultiplier(item) ? `<small>${gloTicketMultiplierUsed(gloAccount,item.id) ? "Ticket çarpanı kullanıldı" : "Tek kullanımlık Ticket çarpanı hazır"}</small>` : "";
         return gloGearCard(item,`<small>${state}</small>${ticketStatus}`,`<button type="button" class="btn" data-glo-action="loadout" data-id="${escapeHtml(item.id)}" data-wear="${!equipped}" ${busy || (!equipped && !canEquip) ? "disabled" : ""}>${equipped ? "Ekipmanı Çıkar" : "Ekipmanı Kuşan"}</button><button type="button" class="btn secondary" data-glo-action="gearDetails" data-id="${escapeHtml(item.id)}">Ekipman Detayları</button>`,"inventory");
@@ -12738,7 +12988,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         gloRequire(gloOwned(data)[id] === true,"Bu ekipman envanterinde yok.");
         const current = gloWorn(data);
         if (wear && !current.includes(id)) {
-          gloRequire(item?.active && !item.archived,"Bu ekipman pasif veya kullanılamıyor.");
+          gloRequire(item && !item.gloDeleting && (item.active || item.archived),"Bu ekipman pasif veya kullanılamıyor.");
           gloRequire(gloEffectiveLoadout(data,config).length < gloSlotLimit(config),"Ekipman yuvaları dolu.");
           const available = gloHasTicketMultiplier(item) && !gloTicketMultiplierUsed(data,id);
           gloRequire(!available || ticket,"Önce aktif bir Ticket seç veya Ticket uzatmadan kuşan.");
@@ -13012,7 +13262,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         guard();
         gloRequire(productSnap.exists(),"Ürün artık bulunamıyor.");
         gloRequire(!productSnap.data().gloDeleting && !previous?.gloDeleting,"Ürün veya tarif kalıcı silme işleminde.");
-        gloRequire(!active || materialSnaps.every(snap => snap.exists() && !snap.data().archived),"Etkin tarifte arşivli veya eksik malzeme kullanılamaz.");
+        gloRequire(!active || materialSnaps.every(snap => snap.exists() && !snap.data().gloDeleting),"Etkin tarifte silinen veya eksik malzeme kullanılamaz.");
         gloRequire(!next?.exists() || next.data().productId === id,"Aynı malzeme birleşimi başka bir etkin tarifte kullanılıyor.");
         const data = { title:productSnap.data().title || "Ürün",items,signature,signatureKey,active,stockLinked };
         if (old?.data()?.productId === id) tx.delete(oldRef);
@@ -13064,6 +13314,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     let gloGearPurchase = "";
     let gloGearAnimation = null;
     const gloGearMissingReads = new Set();
+const nxArchivedGear=new Map();
+function nxCachedGear(id){return gloFind('equipment',id)||nxArchivedGear.get(id)}
+
     const gloGearUnavailable = new Set();
 
     function gloGearCommand(row) {
@@ -13132,17 +13385,17 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return rules.length ? `<ul class="glo-advantages">${rules.map(rule => `<li>${escapeHtml(gloGearRuleText(rule))}</li>`).join("")}</ul>` : `<p class="muted">Avantaj yok.</p>`;
     }
     function gloGearEntry(item) {
-      return item.active && !item.archived ? {rules:gloGearRules(item).filter(rule => !["equipNotice","removeNotice","effect","ticketMultiplier"].includes(rule.command))} : {inactive:true,archived:!!item.archived};
+      return !item.gloDeleting && (item.active || item.archived) ? {archived:!!item.archived,rules:gloGearRules(item).filter(rule => !["equipNotice","removeNotice","effect","ticketMultiplier"].includes(rule.command))} : {inactive:true,archived:!!item.archived};
     }
     function gloGearInactive(id,config = gloConfig) {
-      return config.effects?.[id]?.inactive === true;
+      return config.effects?.[id]?.inactive === true && !(config.effects[id].archived && !config.effects[id].deleting && nxCachedGear(id)?.archived);
     }
     function gloGearAvailable(id,config = gloConfig) {
       if (gloGearInactive(id,config)) return false;
-      const cached = gloFind("equipment",id);
-      if (gloGearUnavailable.has(id) && (!cached || !cached.active || cached.archived)) return false;
+      const cached = nxCachedGear(id);
+      if (gloGearUnavailable.has(id) && (!cached || (!cached.active && !cached.archived) || cached.gloDeleting)) return false;
       if (config.effects?.[id]) return true;
-      if (cached) return !!cached.active && !cached.archived;
+      if (cached) return !cached.gloDeleting && (!!cached.active || !!cached.archived);
       return !gloCatalogs.has("equipment") || !gloGearMissingReads.has(id);
     }
     function gloEffectiveLoadout(data = gloAccount,config = gloConfig) {
@@ -13151,7 +13404,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     function gloGearActiveRules(data = gloAccount,config = gloConfig) {
       return gloEffectiveLoadout(data,config).flatMap(id => {
         const effect = config.effects?.[id];
-        if (Array.isArray(effect)) return [{command:effect[0],amount:effect[1]}];
+if(!effect?.deleting && !effect?.rules && nxCachedGear(id)?.archived)return gloGearEntry(nxCachedGear(id)).rules||[];        if (Array.isArray(effect)) return [{command:effect[0],amount:effect[1]}];
         return Array.isArray(effect?.rules) ? effect.rules : [];
       });
     }
@@ -13219,7 +13472,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloEl("gloGearTestPreview").innerHTML = `<div class="glo-card glo-gear-test" data-gear-theme="${escapeHtml(theme)}" data-gear-effect="${escapeHtml(effect)}"><strong>${escapeHtml(item.title || "Ekipman önizlemesi")}</strong>${gloGearRuleList(item)}<div class="muted">100 model puanı → ${Math.max(0,100-value("modelDiscount"))} · 900 GP üretim → ${gloDiscount(900,value("factoryDiscount"))} GP · 1.000 GP alışveriş → ${gloDiscount(1000,value("storeDiscount"))} GP · 450 kota → ${450+value("quotaBonus")} puan</div></div>`;
     }
     function gloGearNotice(item,wear) {
-      if (item.archived || !item.active) return;
+      if (item.gloDeleting || (!item.archived && !item.active)) return;
       const notices = gloGearRules(item).filter(rule => rule.command === (wear ? "equipNotice" : "removeNotice")).map(rule => rule.target);
       if (notices.length) showAppNotice(notices.join(" · "));
       if (wear && gloGearEffect(item)) {
@@ -13259,15 +13512,15 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloGearPresent(item) {
       const index = gloConfig.effects?.[item.id];
-      if (!index || Array.isArray(index)) return item;
-      return { ...item,active:!index.inactive,archived:!!index.archived };
+      if (!index || Array.isArray(index)) return item.archived&&!item.gloDeleting?{...item,active:true}:item;
+      return { ...item,active:!item.gloDeleting && !index.deleting && (!index.inactive || !!index.archived),archived:!!index.archived };
     }
     function gloRenderGearAdmin() {
       if (!isAdmin || !gloOpen("gloEquipmentAdmin")) return;
       const search = gloEl("gloAdminGearSearch").value, rarity = gloEl("gloAdminGearFilter").value;
       gloEl("gloAdminGearCatalog").innerHTML = gloCatalog("equipment").filter(item => (!rarity || item.rarity === rarity) && gloSearch(`${item.title} ${item.description || ""} ${item.id}`,search)).map(item => gloGearCard(item,
         `<div class="muted">${escapeHtml(formatPriceByCurrency(item.price,item.currency))} · Stok ${gloStock(item)} · ${item.archived ? "Arşivde" : item.active ? "Aktif" : "Pasif"}</div><small>${escapeHtml(item.id)}</small>`,
-        `<div class="glo-row">${[["gearEdit","Düzenle"],["gearPreview","Önizle"],["gearFile","Dosyasını değiştir"],["gearGrant","Kullanıcıya ver"],["gearToggle",item.archived ? "Arşivden çıkar" : item.active ? "Pasif yap" : "Aktif yap"],["gearArchive","Sil"]].map(([action,label]) => `<button type="button" class="btn secondary" data-glo-action="${action}" data-id="${escapeHtml(item.id)}" ${item.archived && ["gearGrant","gearArchive"].includes(action) ? "disabled" : ""}>${label}</button>`).join("")}</div>`)).join("") || gloEmpty("Gösterilecek ekipman yok.");
+        `<div class="glo-row">${[["gearEdit","Düzenle"],["gearPreview","Önizle"],["gearFile","Dosyasını değiştir"],["gearGrant","Kullanıcıya ver"],["gearToggle",item.archived ? "Arşivden çıkar" : item.active ? "Pasif yap" : "Aktif yap"],["gearArchive","Arşivle"]].map(([action,label]) => `<button type="button" class="btn secondary" data-glo-action="${action}" data-id="${escapeHtml(item.id)}" ${item.archived && ["gearGrant","gearArchive"].includes(action) ? "disabled" : ""}>${label}</button>`).join("")}</div>`)).join("") || gloEmpty("Gösterilecek ekipman yok.");
     }
     async function gloGearSetStatus(id,archive,user,guard) {
       const old = gloFind("equipment",id);
@@ -13299,7 +13552,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       if (!full && !gloConfigSeen) return;
       // Harici katalog okuması yalnızca açık ekipman paneli veya eski, indekslenmemiş kuşanma için.
       const owned = gloOwned();
-      const ids = (full ? Object.keys(owned) : gloWorn().filter(id => !Object.hasOwn(gloObject(gloConfig.effects),id))).filter(id => owned[id] === true && !gloFind("equipment",id) && !gloGearMissingReads.has(id));
+      const ids = (full ? Object.keys(owned) : gloWorn().filter(id => (!Object.hasOwn(gloObject(gloConfig.effects),id)||gloConfig.effects?.[id]?.archived&&gloConfig.effects[id].inactive))).filter(id => owned[id] === true && !gloFind("equipment",id) && !gloGearMissingReads.has(id));
       if (!ids.length) return;
       const generation = gloViewGeneration;
       ids.forEach(id => gloGearMissingReads.add(id));
@@ -13308,9 +13561,9 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
         if (generation !== gloViewGeneration) return;
         for (const id of ids) {
           const item = rows.get(id);
-          if (!item?.active || item.archived) gloGearUnavailable.add(id);
+          if (!item || item.gloDeleting || (!item.active && !item.archived)) gloGearUnavailable.add(id);else if(item.archived)nxArchivedGear.set(id,{...item,id});
         }
-        if (full) gloCacheBatch("equipment",[...rows].map(([id,item]) => ({...item,id})));
+        if (full || rows.size) gloCacheBatch("equipment",[...rows].map(([id,item]) => ({...item,id})));
       } catch { if (generation === gloViewGeneration) ids.forEach(id => gloGearMissingReads.delete(id)); }
       if (generation === gloViewGeneration) { gloGearUsageTheme(); updateComposerState(); gloRenderUser(); }
     }
@@ -13377,7 +13630,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       return true;
     }
 
-    const gloTicketTiers = {apex:"APEX",ultra:"Ultra",plus:"Plus",pro:"PRO"};
+    const gloTicketTiers = {apex:"APEX",ultra:"Ultra",goplus:"Go+",pro:"PRO"};
     let gloTicketEquipment = "";
     function gloHasTicketMultiplier(item) {
       return gloGearRules(item).some(rule => rule.command === "ticketMultiplier" && rule.amount === 2);
@@ -13395,7 +13648,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloPickEquipmentTicket(item) {
       const panel = gloEl("gloTicketChoice"), select = gloEl("gloTicketTier"), now = quotaClockNow();
-      const memberships = {apex:currentApex,ultra:currentUltra,plus:currentPlus,pro:currentPro};
+      const memberships = {apex:currentApex,ultra:currentUltra,goplus:currentGoPlus,pro:currentPro};
       const choices = Object.entries(gloTicketTiers).filter(([tier]) => gloTicketEnd(memberships[tier],tier) > now);
       gloTicketEquipment = item.id;
       select.replaceChildren(new Option(choices.length ? "Aktif Ticket seç" : "Aktif Ticket görünmüyor", ""),...choices.map(([tier,label]) => new Option(`${label} · ${formatDaysLeft(gloTicketEnd(memberships[tier],tier) - now)}`,tier)));
@@ -13459,7 +13712,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
     }
     function gloMaterialAvailable(id) {
       const item = gloFind("materials",id);
-      return !gloCatalogs.has("materials") || !!item && !item.archived;
+      return !gloCatalogs.has("materials") || !!item && !item.gloDeleting;
     }
     async function gloMaterialArchive(user,guard) {
       const form = gloEl("gloMaterialForm"), id = gloField(form,"material").value, item = gloFind("materials",id);
@@ -13890,7 +14143,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       gloRenderRecipeImport();
     }
 
-    const gloFileKinds = {products:"Bütün mağaza ürünleri",archive:"Arşiv ürünleri",boxes:"Kutular",materials:"Üretim malzemeleri",equipment:"Ekipmanlar",recipes:"Üretim tarifleri",behaviors:"Ekipman davranış dosyaları",all:"Birleşik katalog"};
+    const gloFileKinds = {products:"Bütün mağaza ürünleri",archive:"Arşiv · Ürünler ve kutular",gearArchiveOnly:"Arşiv · Ekipmanlar",materialArchiveOnly:"Arşiv · Malzemeler",boxes:"Kutular",materials:"Üretim malzemeleri",equipment:"Ekipmanlar",recipes:"Üretim tarifleri",behaviors:"Ekipman davranış dosyaları",all:"Birleşik katalog"};
     const gloFileCollections = ["products","materials","equipment","recipes"];
     const gloFileFields = {
       products:["title","description","itemCategory","currency","priceGp","priceUp","stock","discounted","discountPriceGp","isActive","isArchived","craftable","gloCraftOverride","isInventoryItem","consumeOnUse","actionType","actionValue","boxRewards","imageDataUrl","imageName","imageMime","rewardFileDataUrl","rewardFileName","importGpPrice","importUpPrice","tradable","tradeable","sellable","createdAtClient","gloVisual"],
@@ -13900,7 +14153,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       behaviors:["title","behavior"]
     };
     let gloFileRows = [], gloFileSelection = new Set(), gloRestoreDraft = [], gloDeleteDraft = null;
-    function gloFileSource(kind) { return ["archive","boxes"].includes(kind) ? "products" : kind === "behaviors" ? "equipment" : kind; }
+    function gloFileSource(kind) { if(kind==="gearArchiveOnly")return "equipment";if(kind==="materialArchiveOnly")return "materials";return ["archive","boxes"].includes(kind) ? "products" : kind === "behaviors" ? "equipment" : kind; }
     function gloFileData(kind,row) { return Object.fromEntries(gloFileFields[kind].filter(key => row[key] !== undefined).map(key => [key,row[key]])); }
     function gloFileBundle(kind,rows,linked = {}) {
       const format = {type:"GloGeGoCatalog",version:1,kind};
@@ -14075,7 +14328,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       const rows = await gloLoad(gloFileSource(kind));
       guard();
       if (kind !== gloEl("gloFileKind").value) return;
-      gloFileRows = rows.filter(row => kind === "archive" ? row.isArchived : kind === "boxes" ? row.itemCategory === "box" : kind === "behaviors" ? row.behavior?.source : true);
+      gloFileRows = rows.filter(row => kind.endsWith("ArchiveOnly") ? row.archived : kind === "archive" ? (row.isArchived||row.isActive===false) : kind === "boxes" ? row.itemCategory === "box" : kind === "behaviors" ? row.behavior?.source : true);
       gloRenderFileRows();
     }
     function gloRenderFileRows() {
@@ -14274,7 +14527,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       }
       if (plan.kind !== "equipment") { tx.set(statusDocRef,patch,{merge:true}); return; }
       const config = gloObject(status.data()?.gloV2), effects = {...gloObject(config.effects)};
-      if (phase === "lock") effects[plan.id] = {inactive:true,archived:true};
+      if (phase === "lock") effects[plan.id] = {inactive:true,archived:true,deleting:true};
       else delete effects[plan.id];
       if (status.exists()) tx.update(statusDocRef,{"gloV2.effects":effects,...patch});
       else tx.set(statusDocRef,{gloV2:{effects},...patch},{merge:true});
@@ -14349,7 +14602,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
             const out = plan.kind === "equipment" && loadout.includes(plan.id);
             if (!Object.hasOwn(inventory,plan.id) && !out) continue;
             delete inventory[plan.id];
-            tx.update(ref,{[field]:inventory,...(out ? {gloLoadout:loadout.filter(id => id !== plan.id)} : {})});
+const ticketUses={...gloObject(account.gloTicketUses)};delete ticketUses[plan.id];            tx.update(ref,{[field]:inventory,...(plan.kind==='equipment'&&account.gloTicketUses?{gloTicketUses:ticketUses}:{}),...(out ? {gloLoadout:loadout.filter(id => id !== plan.id)} : {})});
           }
         });
       }
@@ -14411,7 +14664,7 @@ const apexCreateMsg = document.getElementById("apexCreateMsg");
       guard();
       gloDeleteCache(plan.kind,plan.id,true);
     }
-    function gloDeleteCache(kind,id,done) {
+    function gloDeleteCache(kind,id,done) {if(kind==="equipment")nxArchivedGear.delete(id);
       const productRelated = ["products","materials","recipes"].includes(kind);
       for (const name of new Set(productRelated ? [kind,"recipes","products"] : [kind])) {
         const cache = gloCatalogs.get(name);
@@ -22641,6 +22894,472 @@ function gbArenaAudioScore(program,footfalls=[]){
       });
     }
 
+// Ticket presentation, access and local themes
+const nx=id=>document.getElementById(id);
+const nxEsc=v=>escapeHtml(String(v??""));
+const nxLabels={pro:'Pro',ultra:'Ultra',apex:'Apex',goplus:'Go+'};
+const nxDefaults={
+ pro:['💻 Gelişmiş kodlama becerileri','Özel sohbet · %5 mağaza indirimi','6 saatte 10 düşünme ve 10 analiz','Günlük +2 GP'],
+ ultra:['Pro özellikleri · %8 mağaza indirimi','12 saatte 25 düşünme ve 25 analiz','Günlük +4 GP · Özel ödül kodları','Sohbet araması, metin araçları ve temalar'],
+ apex:['Ultra özellikleri · %15 mağaza indirimi','6 saatte 50 düşünme ve 50 analiz','Günlük +6 GP · Apex modelleri','Animasyonlu temalar ve 2 MB Atölye'],
+ goplus:['Tüm Apex özellikleri','Üç modelle sohbet · %5 daha az kota kullanımı','Projects · Kalıcı geçmiş ve bitiş tahminleri','Yeni modeller ve özelliklere erken erişim','Neon temalar ve animasyonlu GloGeGo','Tahmini yanıt zamanı']
+};
+let nxFeatures={},nxExpire,nxStyleOwner='',nxCurrentTime=null,nxEtaThread='',nxStyleData={};
+function nxVisible(m){
+ if(isAdmin)return true;
+ if(m.earlyGo&&!isGoPlusActive())return false;
+ return !m.onlySelected || parseAllowedUsersList(m.audience).some(k=>k===normalizeKey(currentUser)||k===normalizeKey(accountDisplayName));
+}
+function nxPaintFeatures(){
+ for(const k of Object.keys(nxDefaults)){
+  const rows=Array.isArray(nxFeatures[k])?nxFeatures[k]:nxDefaults[k];
+  const view=nx('nxFeat'+k), html=rows.map(t=>'<div>'+nxEsc(t)+'</div>').join('');
+  if(view.innerHTML!==html)view.innerHTML=html;
+  nx('nxCap'+k).textContent=Number(quotaCapacities[k]).toLocaleString('tr-TR')+' puan / 24 saat';
+ }
+}
+function nxNewFeat(value=''){
+ const row=document.createElement('div');row.className='nxAct';
+ row.innerHTML='<input class="gp-input" maxlength="180" placeholder="Özellik açıklaması"><button type="button" class="btn danger">Sil</button>';
+ row.firstChild.value=value;row.lastChild.onclick=()=>row.remove();nx('featureRows').append(row);
+}
+function nxLoadFeat(){
+ const k=nx('editTier').value;nx('featureRows').replaceChildren();
+ for(const row of nxFeatures[k]||nxDefaults[k])nxNewFeat(row);
+ nx('featMsg').textContent='';
+}
+const nxDate=v=>v?new Date(v).toLocaleString('tr-TR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+const nxLocal=v=>v?new Date(v-new Date(v).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+function nxTimeLabel(v){const minutes=Math.ceil((v-Date.now())/60000);return nxDate(v)+(minutes>0?' · '+(minutes>=1440?Math.floor(minutes/1440)+' gün ':'')+(minutes>=60?Math.floor(minutes%1440/60)+' sa ':'')+minutes%60+' dk kaldı':' · Tahmin süresi geçti');}
+function nxShowTime(v){
+ nxCurrentTime=v;
+ const who=threadForStatus();
+ if(nxEtaThread!==who||(!v&&nx('nxTime').value&&document.activeElement!==nx('nxTime')&&nx('nxTime').dataset.applied)){nxEtaThread=who;nx('nxTime').value=nxLocal(v);delete nx('nxTime').dataset.applied}
+ nx('nxEta').hidden=!(v && (isAdmin||isGoPlusActive()));
+ nx('nxEta').textContent=nx('nxEta').hidden?'':'Tahmini yanıt · '+nxTimeLabel(v);
+}
+const nxPalettes={'Kutup ışığı':['#5ce9ef','#ae90ff'],'Orkide':['#c99aff','#fa6db5'],'Gün batımı':['#ffad71','#ff668e'],'Lazer':['#82fab1','#68c7ff'],'Safir':['#7badff','#61fbef'],'Yakut':['#ff7687','#ffcb91'],'Bakır':['#ffcc93','#e79478'],'Buz':['#e1f2ff','#9da9fc']};
+const nxBaseStyle={a:'#5ce9ef',b:'#ae90ff',power:46,speed:6,mode:'flow',logo:true,outline:true,chat:true,pill:true};
+function nxApplyTheme(){
+ const on=isGoPlusActive(), root=document.body,d=nxStyleData;
+ root.classList.toggle('nxPlus',on);
+ root.dataset.nxMode=on?d.mode:'off';
+ for(const k of ['logo','outline','chat','pill'])root.classList.toggle('nx'+k,on&&!!d[k]);
+ for(const [k,v] of Object.entries({a:d.a,b:d.b,p:d.power+'%',s:d.speed+'s'}))root.style.setProperty('--nx'+k,v);
+}
+function nxStylePanel(){
+ const host=nx('nxStyles');
+ host.innerHTML='<div class="nxSample"><b>GloGeGo</b><small>Go+</small></div><div class="nxColors">'+Object.entries(nxPalettes).map(([k,[a,b]])=>'<button type="button" data-palette="'+k+'" style="--c:'+a+';--d:'+b+'">'+k+'</button>').join('')+'</div><div class="nxSettings">'+
+ '<label>Ana ışık<input data-opt="a" type="color"></label><label>İkinci ışık<input data-opt="b" type="color"></label><label>Parlaklık<input data-opt="power" type="range" min="0" max="100"></label><label>Döngü süresi<input data-opt="speed" type="range" min="2" max="18"></label></div>'+
+ '<select class="gp-input" aria-label="Işık hareketi" data-opt="mode"><option value="flow">Renk akışı</option><option value="pulse">Yavaş nabız</option><option value="still">Sabit neon</option><option value="off">Efektleri kapat</option></select><div class="nxSettings">'+
+ Object.entries({logo:'Animasyonlu başlık',outline:'Mesaj yazma alanı',chat:'Sohbet balonları',pill:'Üyelik rozeti'}).map(([k,l])=>'<label>'+l+'<input type="checkbox" data-opt="'+k+'"></label>').join('')+'</div><button type="button" id="nxDefault" class="btn secondary">Varsayılana dön</button>';
+ for(const el of host.querySelectorAll('[data-opt]')){
+  const key=el.dataset.opt;
+  if(el.type==='checkbox')el.checked=!!nxStyleData[key];else el.value=nxStyleData[key];
+  el.oninput=()=>{nxStyleData[key]=el.type==='checkbox'?el.checked:el.value;nxSaveTheme()};
+ }
+ host.querySelectorAll('[data-palette]').forEach(b=>b.onclick=()=>{[nxStyleData.a,nxStyleData.b]=nxPalettes[b.dataset.palette];nxSaveTheme();nxStylePanel()});
+ nx('nxDefault').onclick=()=>{nxStyleData={...nxBaseStyle};nxSaveTheme();nxStylePanel()};
+}
+function nxSaveTheme(){nxApplyTheme();try{localStorage.setItem(nxStyleOwner,JSON.stringify(nxStyleData))}catch{}}
+function nxRefresh(){
+ const on=isGoPlusActive();
+ nx('openGloRoom').classList.toggle('hidden',!nxEnabled('room'));
+ if(!nxEnabled('room')&&nxHub.open&&nxSection==='room')nxHub.close();
+ const finder=nx('nxFinder');
+ if(finder){finder.hidden=nxSection==='room'&&!nxEnabled('find');if(finder.hidden&&finder.value){finder.value='';finder.oninput()}}
+ nxRepaintModels?.();
+ nx('nxPhone').classList.toggle('hidden',!isAdmin);
+ nx('openProjects').classList.toggle('hidden',!(isAdmin||on));
+ nx('nxNeon').classList.toggle('hidden',!on);
+ if(on && nxStyleOwner!=='glo.theme.'+currentUser){
+  nxStyleOwner='glo.theme.'+currentUser;nxStyleData={...nxBaseStyle};
+  try{Object.assign(nxStyleData,JSON.parse(localStorage.getItem(nxStyleOwner)||'{}'))}catch{}
+  nxStylePanel()
+ }
+ if(!on)dualModelIds=dualModelIds.slice(0,2);
+ if(!on&&!isAdmin&&nxHub.open&&nxSection==='project')nxHub.close();
+ nxApplyTheme();nxPaintFeatures();nxShowTime(nxCurrentTime);clearTimeout(nxExpire);
+ if(on)nxExpire=setTimeout(()=>{nxRefresh();updateComposerState();updateActiveModelUI();renderModelPickerModal()},Math.min(2147400000,Math.max(100,gloTicketEnd(currentGoPlus,'goplus')-quotaClockNow()+50)));
+}
+function nxLogout(){
+ nxInviteStop?.();nxInviteStop=null;nxPreview={};nx('openGloRoom').classList.remove('nxInviteAlert');nxHub.close();nxClean();clearTimeout(nxExpire);clearInterval(nxTicker);nxTicker=null;nxStyleOwner='';nxCurrentTime=null;nxEtaThread='';nxFeatures={};
+ document.body.classList.remove('nxPlus','nxlogo','nxoutline','nxchat','nxpill');nx('nxPIN').value='';nx('nxPushStatus').textContent='';nx('nxTime').value='';nx('nxEta').hidden=true;
+}
+function nxInit(){
+ nxPreviewInit();
+ nx('goplusCodeInput').onkeydown=e=>{if(e.key==='Enter'&&!e.repeat)nx('goplusActivateBtn').click()};
+ nx('featAdd').onclick=()=>nxNewFeat();nx('editTier').onchange=nxLoadFeat;
+ nx('ticketTexts').ontoggle=()=>{if(nx('ticketTexts').open)nxLoadFeat()};
+ nx('featSave').onclick=async e=>{
+  if(!isAdmin)return;
+  const btn=e.currentTarget,k=nx('editTier').value,lines=[...nx('featureRows').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean);
+  btn.disabled=true;
+  try{await setDoc(statusDocRef,{ticketFeatures:{[k]:lines}},{merge:true});nx('featMsg').textContent=nxLabels[k]+' kaydedildi.'}catch(err){nx('featMsg').textContent=err.message}finally{btn.disabled=false}
+ };
+ nx('nxSetTime').onclick=()=>{const n=Date.parse(nx('nxTime').value);if(!(n>Date.now()))return showAppNotice('İleri bir tarih ve saat seç.');nx('nxTime').dataset.applied='1';void changeLiveStatus('estimate',n)};
+ nx('nxResetTime').onclick=()=>{nx('nxTime').value='';void changeLiveStatus('estimate',0)};
+ nx('openProjects').onclick=()=>nxOpen('project');nx('openGloRoom').onclick=()=>nxOpen('room');
+ nx('nxClose').onclick=()=>nxHub.close();nxHub.onclose=()=>{nxClean();nxBody.replaceChildren()};
+ nx('nxLink').onclick=()=>nxPush(true);nx('nxUnlink').onclick=()=>nxPush(false);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUser){nxRefresh();nxTick()}});
+ nxPaintFeatures();
+}
+let nxTicker;
+function nxTick(){if(document.hidden)return;if(nxCurrentTime)nxShowTime(nxCurrentTime);nxBody.querySelectorAll('[data-eta]').forEach(n=>n.textContent=nxTimeLabel(Number(n.dataset.eta)))}
+// Only rooms or project chats which are open have live message subscriptions.
+const nxHub=nx('nxHub'),nxBody=nx('nxBody'),nxKey=()=>normalizeKey(currentUser||''),nxName=()=>accountDisplayName||currentUser;
+let nxSection='',nxStops=[],nxGeneration=0;
+function nxClean(){nxRepaintModels=null;nxGeneration++;for(const stop of nxStops.splice(0))stop();nx('nxNote').textContent=''}
+function nxGoScreen(title,back,html){
+ nxClean();nx('nxHeading').textContent=title;nx('nxBack').hidden=!back;nx('nxBack').onclick=back||null;
+ nxBody.innerHTML=html;nxBody.scrollTop=0;
+ if(!nxHub.open)nxHub.showModal();
+ return nxGeneration;
+}
+function nxError(err){nx('nxNote').textContent=err?.code==='permission-denied'?'Bu işlem için veri erişimi kapalı.':err?.message||String(err)}
+function nxWatch(ref,onNext){
+ const rev=nxGeneration;
+ nxStops.push(managedSnapshot('nx',ref,s=>{if(nxHub.open&&rev===nxGeneration){try{onNext(s)}catch(err){nxError(err)}}},err=>{if(rev===nxGeneration)nxError(err)}));
+}
+function nxRun(b,fn){
+ if(b?.disabled)return;
+ const rev=nxGeneration;
+ if(b)b.disabled=true;nx('nxNote').textContent='';
+ Promise.resolve().then(()=>fn(()=>rev===nxGeneration&&nxHub.open)).catch(e=>{if(rev===nxGeneration)nxError(e)}).finally(()=>{if(b)b.disabled=false});
+}
+function nxOpen(section){
+ if(!currentUser)return;
+ nxSection=section;
+ if(section==='room'){if(nxEnabled('room'))nxRooms()}else if(isGoPlusActive()||isAdmin)nxProjects();
+}
+function nxButtons(target,actions){target.onclick=e=>{const b=e.target.closest('button[data-do]');if(b&&actions[b.dataset.do])nxRun(b,alive=>actions[b.dataset.do](b.dataset.id,b,alive))}}
+function nxButton(action,id,text,extra=''){return '<button type="button" data-do="'+action+'" data-id="'+nxEsc(id)+'" class="'+extra+'">'+nxEsc(text)+'</button>'}
+function nxList(ref,filters,draw){
+ const cache=new Map(),next=nx('nxMore'),size=24;
+ function page(cursor=null){
+  const base=query(ref,...filters,...(cursor?[startAfter(cursor)]:[]),limit(size));
+  const live=new Set();
+  nxWatch(base,s=>{
+   for(const id of live)cache.delete(id);
+   live.clear();
+   s.docs.forEach(d=>{live.add(d.id);cache.set(d.id,{...d.data(),id:d.id})});
+   draw([...cache.values()].sort((x,y)=>(y.changed||0)-(x.changed||0)));
+   if(next.dataset.page!==String(cursor?.id||''))return;
+   next.hidden=s.size<size;
+   next.onclick=()=>{const last=s.docs.at(-1);if(!last)return;next.hidden=true;next.dataset.page=last.id;page(last)};
+  });
+ }
+ next.dataset.page='';page();
+}
+const nxEndList='<div id="nxRows">Yükleniyor…</div><button hidden id="nxMore">Daha fazla göster</button>';
+function nxRooms(){
+ nxGoScreen('GloRoom',null,'<section class="nxPage"><h2>Ortak sohbetler</h2><form class="nxLine" id="nxInvite"><input required maxlength="80" placeholder="Arkadaşının kullanıcı adı" aria-label="Arkadaşının kullanıcı adı"><button class="nxPrimary">İstek gönder</button></form>'+nxEndList+'</section>');
+ const me=nxKey(),ref=collection(db,'gloRooms');
+ const form=nx('nxInvite');let rooms=[];
+ form.onsubmit=e=>{e.preventDefault();nxRun(form.querySelector('button'),async alive=>{
+   const field=form.querySelector('input'),name=field.value.trim();
+   if(!name)throw Error('Kullanıcı adı gir.');
+   const ident=await getAccountDocumentId(name),record=await getDoc(doc(db,PASSWORD_CREDENTIALS_COLLECTION,ident));
+   const root=record.data()?.aliasFor?await getDoc(doc(db,PASSWORD_CREDENTIALS_COLLECTION,record.data().aliasFor)):record;
+   const friend=root.data()?.username||name,key=normalizeKey(friend);
+   if(!alive())return;
+   if(key===me)throw Error('Kendine istek gönderemezsin.');
+   if(key!==normalizeKey(ADMIN_USER)){
+    if(!root.exists()&&!(await getDoc(gloBalanceRef(friend))).exists())throw Error('Hesap bulunamadı.');
+   }
+   if(!alive())return;
+   const users=[me,key].sort(),id=encodeURIComponent(JSON.stringify(users)),room=doc(ref,id);
+   await runTransaction(db,async tx=>{
+    const old=(await tx.get(room)).data();
+    if(old?.state==='open')throw Error('Bu sohbet zaten açık.');
+    if(old?.state==='pending')throw Error('Bekleyen bir istek var.');
+    tx.set(room,{users,from:me,to:key,fromName:nxName(),toName:name,state:'pending',pendingFor:key,changed:Date.now(),createdAt:serverTimestamp()});
+   });
+   if(alive()){field.value='';nx('nxNote').textContent='İstek gönderildi.'}
+ })};
+ nxList(ref,[where('users','array-contains',me)],data=>{
+  rooms=data;
+  nx('nxRows').innerHTML=data.map(row=>{
+   const incoming=row.to===me,name=incoming?row.fromName:row.toName,open=row.state==='open';
+   const act=(k,t,c)=>nxButton(k,row.id,t,c);
+   return '<article><div><strong>'+nxEsc(name)+'</strong><small>'+(open?'Ortak sohbet':incoming?'Sohbet daveti':'Kabul bekleniyor')+'</small></div><div class="nxLine">'+(open?act('chat','Sohbete gir','nxPrimary'):incoming?act('yes','Kabul et','nxPrimary')+act('no','Reddet'):act('no','İptal et'))+'</div></article>';
+  }).join('')||'<p>Henüz sohbet yok. Bir arkadaşına istek gönder.</p>';
+ });
+ const answer=(id,ok)=>runTransaction(db,async tx=>{
+  const item=doc(ref,id),r=(await tx.get(item)).data();
+  if(r?.state!=='pending'||!r.users.includes(me)||ok&&r.to!==me)throw Error('Davet artık geçerli değil.');
+  if(ok)tx.update(item,{state:'open',pendingFor:'',changed:Date.now(),acceptedAt:serverTimestamp()});else tx.delete(item);
+ });
+ nxButtons(nx('nxRows'),{yes:id=>answer(id,true),no:id=>answer(id,false),chat:id=>{
+  const r=rooms.find(x=>x.id===id);if(r?.state==='open')nxChat(doc(ref,id),r.to===me?r.fromName:r.toName,null,null);
+ }});
+}
+function nxRenameBar(row,kind){
+ return '<details class="nxRename"><summary>Adı değiştir</summary><form class="nxLine"><input aria-label="'+kind+' adı" maxlength="90" required value="'+nxEsc(row.title)+'"><button>Kaydet</button></form></details>';
+}
+function nxBindRename(row,ref,render){
+ const f=nxBody.querySelector('.nxRename form');if(!f)return;
+ f.onsubmit=e=>{e.preventDefault();nxRun(f.lastChild,async alive=>{
+  const title=f.querySelector('input').value.trim();if(!title)throw Error('Başlık boş olamaz.');
+  await updateDoc(ref,{title,changed:Date.now()});
+  if(alive()){row.title=title;nx('nxHeading').textContent=title;f.closest('details').open=false;render?.()}
+ })};
+}
+function nxProjects(){
+ const key=nxKey(),ref=collection(db,'gloProjects');
+ nxGoScreen('Projects',null,'<section class="nxPage"><h2>'+(isAdmin?'Kullanıcı projeleri':'Projelerim')+'</h2>'+(isAdmin?'':'<form id="nxNew" class="nxLine"><input required maxlength="90" placeholder="Proje adı" aria-label="Proje adı"><button class="nxPrimary">Proje oluştur</button></form>')+nxEndList+'</section>');
+ let rows=[];
+ if(!isAdmin)nx('nxNew').onsubmit=e=>{
+  e.preventDefault();const f=e.target;
+  nxRun(f.lastChild,async alive=>{
+   const title=f.firstChild.value.trim();if(!title||!isGoPlusActive())throw Error('Proje adı ve aktif Go+ gerekli.');
+   const data={owner:key,ownerName:nxName(),title,changed:Date.now(),createdAt:serverTimestamp()};
+   const id=(await addDoc(ref,data)).id;if(alive())nxTopics({...data,id});
+  })
+ };
+ nxList(ref,isAdmin?[]:[where('owner','==',key)],items=>{
+  rows=items;
+  nx('nxRows').innerHTML=rows.map(p=>'<article><div><strong>'+nxEsc(p.title)+'</strong><small>'+nxEsc(p.ownerName)+' · '+nxDate(p.changed)+'</small>'+nxStats(p)+'</div>'+nxButton('open',p.id,'Aç')+'</article>').join('')||'<p>Henüz proje yok.</p>';
+ });
+ nxButtons(nx('nxRows'),{open:id=>nxTopics(rows.find(r=>r.id===id))});
+}
+function nxStateName(s){return ({waiting:'Bekliyor',active:'Devam ediyor',done:'Tamamlandı',paused:'Duraklatıldı'})[s]||'Bekliyor'}
+function nxStats(data){
+ const eta=data?.eta;
+ return '<span class="nxState">'+nxStateName(data?.state)+'</span>'+(eta&&data.state!=='done'?'<small>Tahmini bitiş · <span data-eta="'+Number(eta)+'">'+nxTimeLabel(eta)+'</span></small>':'');
+}
+function nxProgressEditor(data,ref,kind){
+ return '<details id="nxProgressEdit"><summary>'+kind+' durumu ve tahmini bitiş</summary><form class="nxLine"><select aria-label="Durum">'+['waiting','active','paused','done'].map(k=>'<option value="'+k+'" '+(data.state===k?'selected':'')+'>'+nxStateName(k)+'</option>').join('')+'</select><input aria-label="Bitiş tahmini" type="datetime-local" value="'+nxLocal(data.eta)+'"><button>Güncelle</button></form></details>';
+}
+function nxBindProgress(ref){
+ const f=nx('nxProgressEdit')?.querySelector('form');if(!isAdmin||!f)return;
+ f.onsubmit=e=>{e.preventDefault();nxRun(f.lastChild,async alive=>{
+  const state=f.querySelector('select').value,eta=Date.parse(f.querySelector('input').value)||0;
+  await updateDoc(ref,{state,eta:state==='done'?0:eta,changed:Date.now()});
+  if(alive()){f.parentNode.open=false;nx('nxNote').textContent='Durum kaydedildi.'}
+ })};
+}
+function nxTopics(p){
+ if(!p||(!isAdmin&&p.owner!==nxKey()))return;
+ const root=doc(db,'gloProjects',p.id),topics=collection(root,'topics');
+ nxGoScreen(p.title,nxProjects,'<section class="nxPage"><div class="nxKicker">'+nxEsc(p.ownerName)+'</div><div id="nxSummary">'+nxStats(p)+'</div>'+(isAdmin?nxProgressEditor(p,root,'Proje'):nxRenameBar(p,'Proje'))+'<h2>Proje sohbetleri</h2>'+(isAdmin?'':'<form id="nxNew" class="nxLine"><input required maxlength="90" placeholder="Sohbet başlığı" aria-label="Sohbet başlığı"><button class="nxPrimary">Sohbet oluştur</button></form>')+nxEndList+'</section>');
+ let rows=[];
+ nxWatch(root,s=>{if(!s.exists())return;Object.assign(p,s.data());nx('nxHeading').textContent=p.title;nx('nxSummary').innerHTML=nxStats(p)});
+ if(isAdmin)nxBindProgress(root);
+ else{
+  nxBindRename(p,root);
+  nx('nxNew').onsubmit=e=>{e.preventDefault();const f=e.target;nxRun(f.lastChild,async alive=>{
+   const title=f.firstChild.value.trim();if(!title||!isGoPlusActive())throw Error('Sohbet başlığı ve aktif Go+ gerekli.');
+   const t={title,owner:p.owner,createdAt:serverTimestamp(),changed:Date.now(),state:'waiting'};
+   const ref=await addDoc(topics,t);if(alive())nxChat(ref,title,p,{...t,id:ref.id});
+  })};
+ }
+ nxList(topics,[],items=>{
+  rows=items;
+  nx('nxRows').innerHTML=rows.map(t=>'<article><div><strong>'+nxEsc(t.title)+'</strong>'+nxStats(t)+'</div>'+nxButton('open',t.id,'Aç')+'</article>').join('')||'<p>Henüz sohbet yok.</p>';
+ });
+ nxButtons(nx('nxRows'),{open:id=>{const t=rows.find(x=>x.id===id);if(t)nxChat(doc(topics,id),t.title,p,t)}});
+}
+function nxChat(ref,title,p,t){
+ const project=!!p,admin=project&&isAdmin,me=nxKey(),history=collection(ref,'entries');
+ const controls=project?'<div class="nxMeta"><div class="nxProjectTitle">'+nxEsc(p.title)+(p.eta&&p.state!=='done'?' · Proje bitişi '+nxDate(p.eta):'')+'</div><div id="nxSummary">'+nxStats(t)+'</div>'+(admin?nxProgressEditor(t,ref,'Sohbet'):nxRenameBar(t,'Sohbet'))+'</div>':'';
+ const form='<form id="nxCompose"><div id="nxModels"></div><div id="nxInputs"></div><div class="nxLine"><small id="nxCost"></small><button class="nxPrimary" id="nxSend">Gönder</button></div></form>';
+ nxGoScreen(title,project?()=>nxTopics(p):nxRooms,controls+'<input type="search" placeholder="Yüklenen mesajlarda ara" aria-label="Yüklenen mesajlarda ara" id="nxFinder" '+(!project&&!nxEnabled('find')?'hidden':'')+'><div id="nxHistory"><button id="nxEarlier" hidden>Öncekileri yükle</button><div id="nxStream">Yükleniyor…</div></div>'+form);
+ if(project){
+  nxWatch(ref,s=>{if(!s.exists())return;Object.assign(t,s.data());nx('nxSummary').innerHTML=nxStats(t);nx('nxHeading').textContent=t.title});
+  if(admin)nxBindProgress(ref);else nxBindRename(t,ref);
+ }
+ const formEl=nx('nxCompose'),modelBar=nx('nxModels'),inputs=nx('nxInputs'),holder=nx('nxHistory'),stream=nx('nxStream'),earlier=nx('nxEarlier');
+ const entries=new Map(),drafts=new Map();
+ let selected=[],reply=null,currentTarget=null,first=true,earliest=null,selectionFixed=false;
+ const rendered=new Map();
+ function modelOptions(){return getAllModels().filter(isModelUnlockedForCurrentUser)}
+ function currentModels(){const list=modelOptions();return selected.map(k=>list.find(m=>m.id===k)).filter(Boolean)}
+ function paintModels(){
+  if(!project||admin)return;
+  const allowed=modelOptions();selected=selected.filter(id=>allowed.some(m=>m.id===id));
+  if(!selected.length)selected=getSelectedModels().map(m=>m.id).filter(id=>allowed.some(m=>m.id===id)).slice(0,3);
+  if(!selected.length&&allowed.length)selected=[allowed[0].id];
+  modelBar.innerHTML='<div class="nxLine">'+Array.from({length:3},(_,i)=>'<select aria-label="Model '+(i+1)+'" data-n="'+i+'"><option value="">'+(i===0?'Model seç':'+ Model')+'</option>'+allowed.map(m=>'<option value="'+nxEsc(m.id)+'" '+(selected[i]===m.id?'selected':selected.includes(m.id)?'disabled':'')+'>'+nxEsc(m.name)+(m.earlyGo?' · Erken erişim':'')+'</option>').join('')+'</select>').join('')+'</div>';
+  const models=currentModels();
+  nx('nxCost').textContent=models.length?models.length+' model · '+formatQuotaDecimal(getQuotaCost('message',models))+' puan':'Bir model seç';
+ }
+ modelBar.onchange=e=>{if(admin)return;selectionFixed=true;selected[Number(e.target.dataset.n)]=e.target.value;selected=selected.filter(Boolean);paintModels()};
+ function changeReply(target){
+  if(target?.id===currentTarget&&inputs.childElementCount)return;
+  if(inputs.childElementCount)drafts.set(currentTarget,[...inputs.querySelectorAll('textarea')].map(x=>x.value));
+  reply=target;currentTarget=target?.id;
+  const models=target?.models?.length?target.models.slice(0,3):[{name:''}];
+  inputs.innerHTML=models.map((m,i)=>'<label>'+(m.name?nxEsc(m.name):'')+'<textarea required rows="2" maxlength="20000" placeholder="'+(admin?'Yanıtını yaz…':'Mesajını yaz…')+'" aria-label="Mesaj '+(i+1)+'"></textarea></label>').join('');
+  inputs.querySelectorAll('textarea').forEach((x,i)=>x.value=drafts.get(currentTarget)?.[i]||'');
+ }
+ changeReply(null);paintModels();
+ const finder=nx('nxFinder');
+ function filterHistory(){
+  const key=modelSearchKey(finder.value.trim());
+  for(const msg of stream.querySelectorAll('.nxMsg'))msg.hidden=!!key&&!modelSearchKey(msg.textContent).includes(key);
+ }
+ finder.oninput=filterHistory;
+ if(project&&!admin)nxRepaintModels=paintModels;
+ function renderHistory(){
+  const rows=[...entries.values()].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+  const near=first||holder.scrollHeight-holder.scrollTop-holder.clientHeight<90;
+  if(project&&!admin&&!selectionFixed){
+   const prev=rows.filter(m=>m.senderKey===me&&m.models?.length).at(-1);
+   if(prev){selected=[...new Set(prev.models.map(x=>x.id))].slice(0,3);selectionFixed=true;paintModels()}
+  }
+  const build=m=>'<section class="nxMsg '+(m.senderKey===me?'nxMe':'')+'"><small>'+nxEsc(m.senderName||m.sender)+' · '+nxDate(m.at)+'</small>'+
+   (m.models?.length?'<div class="nxModelTag">'+m.models.map(x=>nxEsc(x.name)).join(' · ')+'</div>':'')+
+   (m.responses?.length?m.responses.map(r=>'<b>'+nxEsc(r.name)+'</b><div class="nxContent">'+nxEsc(r.text)+'</div>').join(''):'<div class="nxContent">'+nxEsc(m.text)+'</div>')+
+   (admin&&m.senderKey!==me?nxButton('reply',m.id,'Yanıtla'):'')+'</section>';
+  if(!rows.length)stream.innerHTML='<p>İlk mesajı sen gönder.</p>';
+  else{
+   if(!rendered.size)stream.replaceChildren();
+   let at=stream.firstElementChild;
+   for(const m of rows){
+    let node=rendered.get(m.id);
+    if(!node){
+     const tpl=document.createElement('template');tpl.innerHTML=build(m);
+     node=tpl.content.firstElementChild;
+     rendered.set(m.id,node);
+    }
+    if(node!==at)stream.insertBefore(node,at);
+    at=node.nextElementSibling;
+   }
+  }
+  if(admin){
+   const answered=new Set(rows.map(m=>m.replyTo).filter(Boolean));
+   const pending=rows.filter(m=>m.senderKey!==me&&!answered.has(m.id));
+   const target=reply&&pending.find(x=>x.id===reply.id)||pending.at(-1)||null;
+   if(![...inputs.querySelectorAll('textarea')].some(x=>x.value))choose(target);
+  }
+  if(finder.value)filterHistory();if(near)holder.scrollTop=holder.scrollHeight;
+  first=false;
+ }
+ function choose(m){changeReply(m);modelBar.textContent=m?'Yanıtlanan · '+String(m.text).slice(0,110):''}
+ nxButtons(stream,{reply:id=>{choose(entries.get(id));inputs.querySelector('textarea').focus()}});
+ function merge(s,live){
+  for(const d of s.docs){
+   if(!entries.has(d.id))entries.set(d.id,{...d.data(),id:d.id});
+  }
+  if(!live||!earliest||earlier.hidden&&s.size===30&&entries.size===30){
+   earliest=s.docs.at(-1)||earliest;earlier.hidden=s.size<30;
+  }
+  renderHistory();
+ }
+ nxWatch(query(history,orderBy('at','desc'),limit(30)),s=>merge(s,true));
+ earlier.onclick=()=>nxRun(earlier,async alive=>{
+  if(!earliest)return;
+  const old=await getDocs(query(history,orderBy('at','desc'),startAfter(earliest),limit(30)));
+  if(!alive())return;
+  const before=holder.scrollHeight;merge(old,false);holder.scrollTop+=holder.scrollHeight-before;
+ });
+ formEl.onsubmit=e=>{e.preventDefault();nxRun(nx('nxSend'),async alive=>{
+  const fields=[...inputs.querySelectorAll('textarea')],answers=fields.map(x=>x.value.trim());
+  if(answers.some(x=>!x))throw Error('Mesaj alanlarını doldur.');
+  const msg={sender:currentUser,senderKey:me,senderName:nxName(),text:answers[0],at:Date.now(),createdAt:serverTimestamp()};
+  let outgoing=doc(history);
+  if(admin&&reply){
+   msg.replyTo=reply.id;
+   msg.responses=(reply.models||[]).slice(0,3).map((m,i)=>({id:m.id,name:m.name,text:answers[i]}));
+   if(msg.responses.length)msg.text='';
+  }
+  const sentTo=currentTarget;
+  for(const x of fields)x.readOnly=true;
+  try{
+   if(project&&!admin){
+    if(!isGoPlusActive()||p.owner!==me)throw Error('Go+ erişimi gerekli.');
+    const models=currentModels();
+    if(!models.length||models.length!==selected.length||models.length>3||new Set(selected).size!==models.length){paintModels();throw Error('Modelleri yeniden seç.')}
+    msg.models=models.map(m=>({id:m.id,name:m.name}));
+    if(!chatOpen)throw Error('GloGeGo şu an müsait değil.');
+    if(!alive())return;
+    await commitQuotaMessage(outgoing,msg,'message',models);
+   }else await setDoc(outgoing,msg);
+   if(!alive())return;
+   drafts.delete(sentTo);
+   if(currentTarget===sentTo){fields.forEach(x=>x.value='');if(admin){choose(null);renderHistory()}}
+   holder.scrollTop=holder.scrollHeight;
+  }finally{for(const x of fields)x.readOnly=false}
+ })};
+}
+// Device pairing is optional. Normal chat never waits for the delivery service.
+async function nxPush(enable){
+ if(!isAdmin)return;
+ const out=nx('nxPushStatus'),pin=nx('nxPIN').value.trim();
+ nx('nxLink').disabled=nx('nxUnlink').disabled=true;
+ try{
+  if(!isSecureContext||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw Error('HTTPS üzerinden aç. iPhone’da önce ana ekrana ekle.');
+  if(enable&&!pin)throw Error('Bildirim kurulumunda oluşturulan kodu gir.');
+  if(enable&&(await Notification.requestPermission())!=='granted')throw Error('Telefonda bildirim izni gerekli.');
+  out.textContent='Cihaz kontrol ediliyor…';
+  const entry=new URL('./go-push.js',location.href);
+  await navigator.serviceWorker.register(entry,{scope:'./'});
+  const reg=await navigator.serviceWorker.ready;
+  const call=async data=>{
+    const res=await fetch('https://europe-west1-'+firebaseConfig.projectId+'.cloudfunctions.net/goPair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,...data})});
+    if(!res.ok)throw Error(res.status===403?'Eşleştirme kodu geçersiz.':'Bildirim servisi hazır değil.');
+    return res.json()
+  };
+  let sub=await reg.pushManager.getSubscription();
+  if(!enable){
+    if(sub)await sub.unsubscribe();
+    out.textContent='Bu cihazda bildirimler kapatıldı.';return;
+  }
+  const {key}=await call({action:'key'});
+  const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'=')),c=>c.charCodeAt(0));
+  if(sub&&String(new Uint8Array(sub.options.applicationServerKey))!==String(bytes)){await sub.unsubscribe();sub=null}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+  await call({action:'pair',sub:sub.toJSON()});nx('nxPIN').value='';out.textContent='Bu telefon eşleştirildi. Test bildirimi gönderildi.';
+ }catch(e){out.textContent=e.message==='Failed to fetch'?'Bildirim servisine bağlanılamadı. Kurulumu kontrol et.':e.message}
+ finally{nx('nxLink').disabled=nx('nxUnlink').disabled=false}
+}
+let nxPreview={},nxInviteStop=null,nxRepaintModels=null;
+function nxEnabled(key){return !nxPreview[key]||isAdmin||isGoPlusActive()}
+function nxPreviewForm(){
+ if(!isAdmin)return;
+ if(nx('nxPreviewPanel').open&&nx('nxPreviewPanel').dataset.dirty)return;
+ nx('nxRoomPreview').checked=!!nxPreview.room;
+ nx('nxFindPreview').checked=!!nxPreview.find;
+}
+function nxPreviewInit(){
+ const form=nx('nxPreviewPanel');
+ form.ontoggle=()=>{if(!form.open)delete form.dataset.dirty;else nxPreviewForm()};
+ form.onchange=()=>{form.dataset.dirty='1';nx('nxPreviewMsg').textContent=''};
+ nx('nxPreviewSave').onclick=async e=>{
+  if(!isAdmin)return;
+  const button=e.currentTarget;button.disabled=true;
+  const goPreview={room:nx('nxRoomPreview').checked,find:nx('nxFindPreview').checked};
+  try{
+   await setDoc(statusDocRef,{goPreview},{merge:true});
+   delete form.dataset.dirty;nx('nxPreviewMsg').textContent='Kaydedildi.';
+  }catch(error){nx('nxPreviewMsg').textContent=error.message}finally{button.disabled=false}
+ }
+}
+function nxListenInvitation(){
+ nxInviteStop?.();nxInviteStop=null;
+ const me=nxKey(),el=nx('openGloRoom');
+ el.textContent='GloRoom';
+ if(!me)return;
+ nxInviteStop=managedSnapshot('nxInvites',query(collection(db,'gloRooms'),where('pendingFor','==',me),limit(1)),s=>{
+   if(me!==nxKey())return;
+   el.textContent=s.empty?'GloRoom':'GloRoom · Davet';
+   el.classList.toggle('nxInviteAlert',!s.empty);
+ });
+}
+async function nxAnswered(thread){
+ if(!thread||!isAdmin)return;
+ const rows=liveStatuses[thread]||[];
+ if(!rows.length)return;
+ if(nx('clearStatusesOnSend').checked)await changeLiveStatus('clear',null,thread);
+ else if(rows.some(r=>r.eta))await changeLiveStatus('estimate',0,thread);
+ if(thread===selectedThread)nx('nxTime').value='';
+}
+function nxAnswers(answers){
+ return answers.slice(0,3).map(r=>'<section class="nxAnswer"><strong>'+nxEsc(r.modelName)+'</strong><div class="text">'+formatMarkdown(String(r.text||''))+'</div><button type="button" class="copy-btn" data-copy="'+encodeURIComponent(String(r.text||''))+'">Yanıtı kopyala</button></section>').join('');
+}
+
     gloInitFiles20();
     gloInitPanelReadManagement();
     coInit();
@@ -22650,6 +23369,7 @@ function gbArenaAudioScore(program,footfalls=[]){
     document.getElementById("renameAccountBtn").addEventListener("click",()=>void renameAccount());
     document.getElementById("opAccountBtn").addEventListener("click",()=>void createOpAccount());
     initApexUI();
+ nxSetupCodes();nxInit();
 
     loadVoiceSetting();
     if (loadSession()) showApp();
